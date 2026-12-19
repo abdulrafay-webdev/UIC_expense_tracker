@@ -38,6 +38,7 @@ export function ExpenseEntryForm({
   const [description, setDescription] = useState("");
   const [vendorName, setVendorName] = useState("");
   const [receipt, setReceipt] = useState<ReceiptUploadResult | null>(null);
+  const [receiptUploading, setReceiptUploading] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() => generateIdempotencyKey("exp"));
 
   const [submitting, setSubmitting] = useState(false);
@@ -244,14 +245,21 @@ export function ExpenseEntryForm({
           uploadedReceipt={receipt}
           onUploaded={setReceipt}
           onRemoved={() => setReceipt(null)}
+          onUploadingChange={setReceiptUploading}
           disabled={submitting}
         />
       </div>
 
       <div className="pt-2 flex flex-col sm:flex-row gap-3 sm:justify-end">
-        <Button type="submit" size="lg" loading={submitting} className="w-full sm:w-auto">
+        <Button
+          type="submit"
+          size="lg"
+          loading={submitting || receiptUploading}
+          disabled={submitting || receiptUploading}
+          className="w-full sm:w-auto"
+        >
           <Send className="h-4 w-4" />
-          {submitLabel}
+          {receiptUploading ? "Uploading receipt..." : submitLabel}
         </Button>
       </div>
     </form>

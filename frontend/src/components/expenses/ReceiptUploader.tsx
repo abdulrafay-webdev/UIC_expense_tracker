@@ -14,11 +14,13 @@ export function ReceiptUploader({
   uploadedReceipt,
   onUploaded,
   onRemoved,
+  onUploadingChange,
   disabled = false,
 }: {
   uploadedReceipt: ReceiptUploadResult | null;
   onUploaded: (rec: ReceiptUploadResult) => void;
   onRemoved: () => void;
+  onUploadingChange?: (uploading: boolean) => void;
   disabled?: boolean;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -51,6 +53,7 @@ export function ReceiptUploader({
     setSelectedName(file.name);
     setSelectedSize(file.size);
     setUploading(true);
+    onUploadingChange?.(true);
     setProgress(0);
 
     try {
@@ -73,6 +76,7 @@ export function ReceiptUploader({
       onRemoved();
     } finally {
       setUploading(false);
+      onUploadingChange?.(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
       if (cameraInputRef.current) cameraInputRef.current.value = "";
     }
