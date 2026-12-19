@@ -1,0 +1,30 @@
+# Environments
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env.local
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / Next.js
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/tsconfig.tsbuildinfo
+npm-debug.log*
+
+# Misc
+.DS_Store
+Thumbs.db
+.vercel/
