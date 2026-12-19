@@ -56,6 +56,13 @@ class Settings(BaseSettings):
     seed_admin_password: str = ""
     seed_admin_full_name: str = "Super Administrator"
 
+    @field_validator("*", mode="before")
+    @classmethod
+    def strip_env_strings(cls, v: object) -> object:
+        if isinstance(v, str):
+            return v.strip()
+        return v
+
     @field_validator("cookie_domain", mode="before")
     @classmethod
     def empty_str_to_none(cls, v: object) -> object:
