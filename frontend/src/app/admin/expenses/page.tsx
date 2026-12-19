@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Plus, Search, Receipt, Image as ImageIcon, RotateCcw } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { Plus, Search, Receipt, Image as ImageIcon, RotateCcw, FileText } from "lucide-react";
+import { apiFetch, downloadReportFile } from "@/lib/api";
 import {
   EXPENSE_CATEGORIES,
   PAYMENT_METHODS,
@@ -49,6 +49,29 @@ export default function ExpenseManagementPage() {
   const [revTarget, setRevTarget] = useState<ExpenseRecord | null>(null);
   const [revReason, setRevReason] = useState("");
   const [reversing, setReversing] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+
+  const handleExportPdf = async () => {
+    setExportingPdf(true);
+    try {
+      const qs = new URLSearchParams();
+      if (search.trim()) qs.set("search", search.trim());
+      if (category) qs.set("category", category);
+      if (method) qs.set("payment_method", method);
+      if (hasReceipt === "true") qs.set("has_receipt", "true");
+      if (hasReceipt === "false") qs.set("has_receipt", "false");
+      const query = qs.toString();
+      await downloadReportFile(
+        `/expenses/export/pdf${query ? `?${query}` : ""}`,
+        "uic-expenses-with-receipts.pdf"
+      );
+      toast.success("PDF downloaded", "Expense report with receipt images is ready.");
+    } catch (err) {
+      toast.error("Export failed", err instanceof Error ? err.message : undefined);
+    } finally {
+      setExportingPdf(false);
+    }
+  };
 
   const loadExpenses = useCallback(async () => {
     setLoading(true);
@@ -104,10 +127,16 @@ export default function ExpenseManagementPage() {
         title="Expense Management"
         description="View all expenses, inspect uploaded receipt images, and record new expenses."
         actions={
-          <Button onClick={() => setAddOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Add Expense
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" loading={exportingPdf} onClick={handleExportPdf}>
+              <FileText className="h-4 w-4" />
+              Download PDF (with Receipts)
+            </Button>
+            <Button onClick={() => setAddOpen(true)}>
+              <Plus className="h-4 w-4" />
+              Add Expense
+            </Button>
+          </div>
         }
       />
 

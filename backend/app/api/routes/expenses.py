@@ -10,7 +10,7 @@ import math
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
@@ -41,6 +41,7 @@ from app.schemas.api import (
     ReversalRequest,
 )
 from app.services.audit import log_audit
+from app.services.exports import generate_expenses_with_receipts_pdf
 from app.services.ledger import format_money, next_reference_code
 
 router = APIRouter(prefix="/expenses", tags=["Expenses"])
@@ -301,6 +302,92 @@ def list_expenses(
         page=page,
         page_size=page_size,
         total_pages=total_pages,
+    )
+
+
+@router.get("/export/pdf")
+def export_expenses_pdf(
+    search: Optional[str] = Query(default=None, max_length=120),
+    category: Optional[ExpenseCategory] = None,
+    payment_method: Optional[PaymentMethod] = None,
+    has_receipt: Optional[bool] = None,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
+    _admin: User = Depends(require_super_admin),
+    session: Session = Depends(get_session),
+) -> Response:
+    stmt = select(ExpenseTransaction)
+    if category:
+        stmt = stmt.where(ExpenseTransaction.category == category.value)
+    if payment_method:
+        stmt = stmt.where(ExpenseTransaction.payment_method == payment_method.value)
+    if start_date:
+        stmt = stmt.where(ExpenseTransaction.expense_date >= start_date)
+    if end_date:
+        stmt = stmt.where(ExpenseTransaction.expense_date <= end_date)
+    if search and search.strip():
+        pat = f"%{search.strip().lower()}%"
+        stmt = stmt.where(
+            (func.lower(ExpenseTransaction.reference_code).like(pat))
+            | (func.lower(func.coalesce(ExpenseTransaction.description, "")).like(pat))
+            | (func.lower(func.coalesce(ExpenseTransaction.vendor_name, "")).like(pat))
+            | (func.lower(func.coalesce(ExpenseTransaction.other_category_name, "")).like(pat))
+        )
+
+    rows = session.exec(
+        stmt.order_by(ExpenseTransaction.expense_date.desc(), ExpenseTransaction.created_at.desc())
+    ).all()
+
+    exp_ids = [r.id for r in rows]
+    receipts_map: dict[str, list[ReceiptFile]] = {}
+    if exp_ids:
+        for rec in session.exec(
+            select(ReceiptFile).where(ReceiptFile.expense_transaction_id.in_(exp_ids))
+        ).all():
+            if rec.expense_transaction_id:
+                receipts_map.setdefault(rec.expense_transaction_id, []).append(rec)
+
+    if has_receipt is True:
+        rows = [r for r in rows if r.id in receipts_map]
+    elif has_receipt is False:
+        rows = [r for r in rows if r.id not in receipts_map]
+
+    u_ids = {r.created_by_id for r in rows}
+    user_map = (
+        {u.id: u.full_name for u in session.exec(select(User).where(User.id.in_(u_ids))).all()}
+        if u_ids
+        else {}
+    )
+
+    payload = [
+        {
+            "reference_code": r.reference_code,
+            "display_category": _display_category(r.category, r.other_category_name),
+            "amount": format_money(r.amount),
+            "payment_method": r.payment_method,
+            "expense_date": r.expense_date.isoformat(),
+            "vendor_name": r.vendor_name,
+            "description": r.description,
+            "status": r.status,
+            "created_by_name": user_map.get(r.created_by_id, "Unknown"),
+            "receipts": [
+                {
+                    "image_url": rf.image_url,
+                    "original_filename": rf.original_filename,
+                }
+                for rf in receipts_map.get(r.id, [])
+            ],
+        }
+        for r in rows
+    ]
+
+    pdf_bytes = generate_expenses_with_receipts_pdf(payload)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": 'attachment; filename="uic-expenses-with-receipts.pdf"'
+        },
     )
 
 

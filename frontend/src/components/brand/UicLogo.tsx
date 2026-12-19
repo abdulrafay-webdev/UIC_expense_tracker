@@ -1,4 +1,6 @@
 import React from "react";
+import Image from "next/image";
+import logoImg from "@/images/logo.png";
 import { cn } from "@/lib/format";
 
 export function UicLogo({
@@ -24,38 +26,16 @@ export function UicLogo({
       <div
         className={cn(
           box,
-          "relative flex items-center justify-center bg-[#0f5132] text-[#e5cb89] shadow-sm ring-1 ring-[#b8892d]/40 shrink-0"
+          "relative overflow-hidden bg-white shadow-sm ring-1 ring-[#b8892d]/40 shrink-0 flex items-center justify-center"
         )}
-        aria-hidden="true"
       >
-        <svg viewBox="0 0 36 36" className="h-3/4 w-3/4" fill="none">
-          <path
-            d="M18 4L21.5 10.5L28 14L21.5 17.5L18 24L14.5 17.5L8 14L14.5 10.5L18 4Z"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinejoin="round"
-            opacity="0.35"
-          />
-          <path
-            d="M18 6.5C15.2 10.2 10.5 12.2 10.5 17.8V26.5H25.5V17.8C25.5 12.2 20.8 10.2 18 6.5Z"
-            fill="currentColor"
-            fillOpacity="0.16"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M14.5 26.5V21.5C14.5 19.6 16.1 18 18 18C19.9 18 21.5 19.6 21.5 21.5V26.5"
-            stroke="currentColor"
-            strokeWidth="1.75"
-          />
-          <path
-            d="M8.5 29H27.5"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-          />
-        </svg>
+        <Image
+          src={logoImg}
+          alt="Usmania Islamic Center Logo"
+          fill
+          className="object-contain p-0.5"
+          priority
+        />
       </div>
       <div className="min-w-0">
         <div className={cn("font-semibold tracking-tight text-[#0b3d26] leading-tight", text)}>

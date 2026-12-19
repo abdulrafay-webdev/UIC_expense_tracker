@@ -403,3 +403,155 @@ def generate_pdf_report(report: dict, person_names: Dict[str, str]) -> bytes:
 
     doc.build(elements)
     return buf.getvalue()
+
+
+def generate_expenses_with_receipts_pdf(expenses_data: list[dict]) -> bytes:
+    """Generate a detailed Expense PDF including embedded receipt images for each entry."""
+    import httpx
+    from PIL import Image as PILImage
+    from reportlab.platypus import Image as RLImage, KeepTogether
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=A4,
+        leftMargin=16 * mm,
+        rightMargin=16 * mm,
+        topMargin=16 * mm,
+        bottomMargin=16 * mm,
+        title="Usmania Islamic Center - Expenses & Receipts Report",
+    )
+    styles = getSampleStyleSheet()
+    green = colors.HexColor("#0F5132")
+    light_green = colors.HexColor("#ECF4EF")
+    gold = colors.HexColor("#B8892D")
+    border_col = colors.HexColor("#D1DBD5")
+
+    title_style = ParagraphStyle(
+        "UICExpTitle",
+        parent=styles["Heading1"],
+        textColor=green,
+        fontSize=16,
+        spaceAfter=2,
+    )
+    subtitle_style = ParagraphStyle(
+        "UICExpSubtitle",
+        parent=styles["Normal"],
+        textColor=colors.HexColor("#4B5563"),
+        fontSize=9.5,
+        spaceAfter=8,
+    )
+    entry_header_style = ParagraphStyle(
+        "UICExpEntry",
+        parent=styles["Heading3"],
+        textColor=green,
+        fontSize=10.5,
+        spaceBefore=6,
+        spaceAfter=3,
+    )
+    meta_style = ParagraphStyle(
+        "UICExpMeta",
+        parent=styles["Normal"],
+        fontSize=8.5,
+        textColor=colors.HexColor("#374151"),
+        spaceAfter=4,
+    )
+
+    total_amount = sum(float(e.get("amount", 0)) for e in expenses_data)
+    elements = [
+        Paragraph("Usmania Islamic Center — Expense &amp; Receipts Report", title_style),
+        Paragraph(
+            f"Total Entries: {len(expenses_data)} &nbsp;|&nbsp; Total Amount: {_pkr(f'{total_amount:.2f}')}",
+            subtitle_style,
+        ),
+    ]
+
+    accent_tbl = Table([[""]], colWidths=[178 * mm], rowHeights=[1.5 * mm])
+    accent_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), gold)]))
+    elements.append(accent_tbl)
+    elements.append(Spacer(1, 8))
+
+    if not expenses_data:
+        elements.append(Paragraph("No expense records found for the selected filters.", meta_style))
+        doc.build(elements)
+        return buf.getvalue()
+
+    with httpx.Client(timeout=15.0) as http_client:
+        for idx, exp in enumerate(expenses_data, start=1):
+            block = []
+            block.append(
+                Paragraph(
+                    f"{idx}. {exp['reference_code']} — {exp['display_category']} ({_pkr(exp['amount'])})",
+                    entry_header_style,
+                )
+            )
+
+            info_rows = [
+                ["Date", exp["expense_date"], "Payment Method", exp["payment_method"]],
+                ["Vendor", exp.get("vendor_name") or "—", "Status", exp["status"]],
+                ["Created By", exp.get("created_by_name") or "—", "Description", exp.get("description") or "—"],
+            ]
+            info_tbl = Table(info_rows, colWidths=[26 * mm, 58 * mm, 30 * mm, 64 * mm])
+            info_tbl.setStyle(
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (0, -1), light_green),
+                        ("BACKGROUND", (2, 0), (2, -1), light_green),
+                        ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+                        ("FONTNAME", (2, 0), (2, -1), "Helvetica-Bold"),
+                        ("FONTSIZE", (0, 0), (-1, -1), 8),
+                        ("GRID", (0, 0), (-1, -1), 0.5, border_col),
+                        ("PADDING", (0, 0), (-1, -1), 4),
+                        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ]
+                )
+            )
+            block.append(info_tbl)
+            block.append(Spacer(1, 4))
+
+            receipts = exp.get("receipts") or []
+            if not receipts:
+                block.append(Paragraph("<i>Receipt: No receipt image attached.</i>", meta_style))
+            else:
+                for rec in receipts:
+                    img_url = rec.get("image_url")
+                    if not img_url:
+                        continue
+                    try:
+                        resp = http_client.get(img_url)
+                        if resp.status_code == 200 and resp.content:
+                            pil_img = PILImage.open(io.BytesIO(resp.content))
+                            if pil_img.mode not in ("RGB", "RGBA"):
+                                pil_img = pil_img.convert("RGB")
+                            img_buf = io.BytesIO()
+                            pil_img.save(img_buf, format="PNG")
+                            img_buf.seek(0)
+
+                            w_px, h_px = pil_img.size
+                            max_w = 140 * mm
+                            max_h = 85 * mm
+                            scale = min(max_w / max(w_px, 1), max_h / max(h_px, 1))
+                            draw_w = w_px * scale
+                            draw_h = h_px * scale
+
+                            block.append(
+                                Paragraph(
+                                    f"<b>Receipt:</b> {rec.get('original_filename', 'receipt')}",
+                                    meta_style,
+                                )
+                            )
+                            block.append(RLImage(img_buf, width=draw_w, height=draw_h))
+                            block.append(Spacer(1, 4))
+                    except Exception:
+                        block.append(
+                            Paragraph(
+                                f"<i>Receipt ({rec.get('original_filename', 'image')}): Could not load image.</i>",
+                                meta_style,
+                            )
+                        )
+
+            block.append(Spacer(1, 8))
+            elements.append(KeepTogether(block))
+
+    doc.build(elements)
+    return buf.getvalue()
