@@ -39,10 +39,12 @@ export default function LoansLiabilitiesPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
+  const [entryTypeFilter, setEntryTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
 
-  // Add Loan Modal
+  // Add Loan / Liability Modal
   const [addOpen, setAddOpen] = useState(false);
+  const [entryType, setEntryType] = useState<"LOAN" | "LIABILITY">("LOAN");
   const [lenderName, setLenderName] = useState("");
   const [lenderPhone, setLenderPhone] = useState("");
   const [amount, setAmount] = useState("");
@@ -71,6 +73,7 @@ export default function LoansLiabilitiesPage() {
     try {
       const qs = new URLSearchParams();
       if (search.trim()) qs.set("search", search.trim());
+      if (entryTypeFilter) qs.set("entry_type", entryTypeFilter);
       if (statusFilter) qs.set("status", statusFilter);
       const qStr = qs.toString() ? `?${qs.toString()}` : "";
       const res = await apiFetch<LoansListResponse>(`/admin/loans${qStr}`);
@@ -80,7 +83,7 @@ export default function LoansLiabilitiesPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter]);
+  }, [search, entryTypeFilter, statusFilter]);
 
   useEffect(() => {
     loadLoans();
@@ -98,6 +101,7 @@ export default function LoansLiabilitiesPage() {
       const res = await apiFetch<LoanLiability>("/admin/loans", {
         method: "POST",
         body: JSON.stringify({
+          entry_type: entryType,
           lender_name: lenderName.trim(),
           lender_phone: lenderPhone.trim() || null,
           amount: amt.toFixed(2),
@@ -178,10 +182,27 @@ export default function LoansLiabilitiesPage() {
         title="Loans & Liabilities"
         description="Track borrowed funds, lender details, due dates, and repayment history."
         actions={
-          <Button onClick={() => setAddOpen(true)}>
-            <Plus className="h-4 w-4" />
-            Add Loan / Liability
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={() => {
+                setEntryType("LOAN");
+                setAddOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Add Loan
+            </Button>
+            <Button
+              variant="gold"
+              onClick={() => {
+                setEntryType("LIABILITY");
+                setAddOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Add Liability
+            </Button>
+          </div>
         }
       />
 
@@ -226,7 +247,7 @@ export default function LoansLiabilitiesPage() {
       )}
 
       <Card className="p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
           <div className="sm:col-span-2 relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <Input
@@ -236,6 +257,11 @@ export default function LoansLiabilitiesPage() {
               className="pl-9"
             />
           </div>
+          <Select value={entryTypeFilter} onChange={(e) => setEntryTypeFilter(e.target.value)}>
+            <option value="">All Types (Loans &amp; Liabilities)</option>
+            <option value="LOAN">Loans Only</option>
+            <option value="LIABILITY">Liabilities Only</option>
+          </Select>
           <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">All Statuses</option>
             <option value="ACTIVE">Active (Unpaid)</option>
@@ -268,6 +294,7 @@ export default function LoansLiabilitiesPage() {
               <thead className="bg-[#f6f8f7] text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
                 <tr>
                   <th className="px-4 py-3">Ref ID</th>
+                  <th className="px-4 py-3">Type</th>
                   <th className="px-4 py-3">Lender Name</th>
                   <th className="px-4 py-3 text-right">Amount</th>
                   <th className="px-4 py-3 text-right">Paid</th>
@@ -283,6 +310,11 @@ export default function LoansLiabilitiesPage() {
                   <tr key={l.id} className="hover:bg-[#f9fbfa]">
                     <td className="px-4 py-3 font-mono text-xs font-medium text-[#0b3d26] whitespace-nowrap">
                       {l.reference_code}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <Badge variant={l.entry_type === "LIABILITY" ? "gold" : "blue"}>
+                        {l.entry_type === "LIABILITY" ? "Liability" : "Loan"}
+                      </Badge>
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-medium text-gray-900">{l.lender_name}</p>
@@ -342,10 +374,30 @@ export default function LoansLiabilitiesPage() {
       <Modal
         open={addOpen}
         onClose={() => setAddOpen(false)}
-        title="Add Loan / Liability"
-        description="Record borrowed funds or payable liabilities."
+        title={entryType === "LIABILITY" ? "Add Liability" : "Add Loan"}
+        description="Record borrowed funds or payable liabilities separately."
       >
         <form onSubmit={handleCreateLoan} className="space-y-4">
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#f2f6f3] p-1">
+            <button
+              type="button"
+              onClick={() => setEntryType("LOAN")}
+              className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
+                entryType === "LOAN" ? "bg-white text-[#0b3d26] shadow-sm" : "text-gray-600"
+              }`}
+            >
+              Loan
+            </button>
+            <button
+              type="button"
+              onClick={() => setEntryType("LIABILITY")}
+              className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
+                entryType === "LIABILITY" ? "bg-white text-[#0b3d26] shadow-sm" : "text-gray-600"
+              }`}
+            >
+              Liability
+            </button>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <FieldLabel required>Lender Name</FieldLabel>

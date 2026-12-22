@@ -265,6 +265,7 @@ export type LoanStatus = "ACTIVE" | "PARTIAL" | "PAID";
 export interface LoanLiability {
   id: string;
   reference_code: string;
+  entry_type: "LOAN" | "LIABILITY";
   lender_name: string;
   lender_phone: string | null;
   amount: string;
@@ -299,4 +300,33 @@ export interface LoansListResponse {
     total_count: number;
   };
   items: LoanLiability[];
+}
+
+export interface CertificatePerson {
+  id: string;
+  full_name: string;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  postal_code: string | null;
+  total_contributions: string;
+  transaction_count: number;
+  certificate_status: "Already Issued" | "Not Issued";
+  is_issued: boolean;
+  issuance_count: number;
+  last_issued_at: string | null;
+}
+
+export interface CertificateIssuanceItem {
+  id: string;
+  certificate_reference: string;
+  donor_name: string;
+  certified_amount: string;
+  donation_transaction_ids: string[];
+  donation_date_from: string | null;
+  donation_date_to: string | null;
+  payment_type: string;
+  donation_purpose: string;
+  issued_at: string;
+  generated_by_name: string;
 }

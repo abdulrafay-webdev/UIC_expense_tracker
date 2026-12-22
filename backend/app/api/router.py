@@ -6,6 +6,7 @@ from fastapi import APIRouter
 from app.api.routes import (
     audit_logs,
     auth,
+    certificates,
     dashboard,
     expenses,
     loans,
@@ -27,6 +28,7 @@ api_router.include_router(income_router)
 api_router.include_router(persons_router)
 api_router.include_router(expenses.router)
 api_router.include_router(loans.router)
+api_router.include_router(certificates.router)
 api_router.include_router(receipts.router)
 api_router.include_router(transactions.router)
 api_router.include_router(reports.router)

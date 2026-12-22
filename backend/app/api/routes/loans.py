@@ -28,6 +28,7 @@ router = APIRouter(prefix="/admin/loans", tags=["Loans & Liabilities"])
 
 
 class LoanCreateRequest(BaseModel):
+    entry_type: str = Field(default="LOAN", pattern=r"^(LOAN|LIABILITY)$")
     lender_name: str = Field(..., min_length=2, max_length=160)
     lender_phone: Optional[str] = Field(default=None, max_length=40)
     amount: Decimal = Field(..., gt=0, decimal_places=2)
@@ -59,6 +60,7 @@ def _serialize_loan(loan: LoanLiability, user_name: str) -> dict:
     return {
         "id": loan.id,
         "reference_code": loan.reference_code,
+        "entry_type": loan.entry_type,
         "lender_name": loan.lender_name,
         "lender_phone": loan.lender_phone,
         "amount": format_money(loan.amount),
@@ -77,11 +79,14 @@ def _serialize_loan(loan: LoanLiability, user_name: str) -> dict:
 @router.get("")
 def list_loans(
     search: Optional[str] = Query(default=None, max_length=120),
+    entry_type: Optional[str] = Query(default=None, pattern=r"^(LOAN|LIABILITY)$"),
     status_filter: Optional[str] = Query(default=None, alias="status"),
     _admin: User = Depends(require_super_admin),
     session: Session = Depends(get_session),
 ) -> dict:
     stmt = select(LoanLiability)
+    if entry_type:
+        stmt = stmt.where(LoanLiability.entry_type == entry_type)
     if status_filter and status_filter in {"ACTIVE", "PARTIAL", "PAID"}:
         stmt = stmt.where(LoanLiability.status == status_filter)
     if search and search.strip():
@@ -128,9 +133,11 @@ def create_loan(
     admin: User = Depends(require_super_admin),
     session: Session = Depends(get_session),
 ) -> dict:
-    ref_code = next_reference_code(session, "LON", payload.taken_date)
+    prefix = "LIB" if payload.entry_type == "LIABILITY" else "LON"
+    ref_code = next_reference_code(session, prefix, payload.taken_date)
     loan = LoanLiability(
         reference_code=ref_code,
+        entry_type=payload.entry_type,
         lender_name=payload.lender_name.strip(),
         lender_phone=payload.lender_phone.strip() if payload.lender_phone else None,
         amount=payload.amount,

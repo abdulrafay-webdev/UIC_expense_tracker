@@ -1,0 +1,5 @@
+Vercel CLI 49.1.0
+Fetching deployment "uic-expense-backend.vercel.app" in websozo1
+Displaying runtime logs for deployment uic-expense-backend-m399vs6b9-websozo1.vercel.app (dpl_DExoGjVRfNLwwEbqjiXJZBhK9kxC) starting from Dec Sa 15:28:34.82
+
+waiting for new logs...

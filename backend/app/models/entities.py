@@ -105,6 +105,9 @@ class Person(SQLModel, table=True):
     id: str = Field(default_factory=new_id, primary_key=True, max_length=36)
     full_name: str = Field(sa_column=Column(String(160), index=True, nullable=False))
     phone: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
+    email: Optional[str] = Field(default=None, sa_column=Column(String(255), index=True, nullable=True))
+    address: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    postal_code: Optional[str] = Field(default=None, sa_column=Column(String(20), nullable=True))
     notes: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
     is_active: bool = Field(default=True, nullable=False)
     created_by_id: str = Field(foreign_key="users.id", max_length=36, nullable=False)
@@ -374,6 +377,10 @@ class LoanLiability(SQLModel, table=True):
 
     id: str = Field(default_factory=new_id, primary_key=True, max_length=36)
     reference_code: str = Field(sa_column=Column(String(40), unique=True, index=True, nullable=False))
+    entry_type: str = Field(
+        default="LOAN",
+        sa_column=Column(String(16), index=True, nullable=False),
+    )
     lender_name: str = Field(sa_column=Column(String(160), index=True, nullable=False))
     lender_phone: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
     amount: Decimal = Field(sa_column=Column(MONEY_COL, nullable=False))
@@ -411,6 +418,37 @@ class LoanRepayment(SQLModel, table=True):
     payment_date: date = Field(index=True, nullable=False)
     notes: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
     created_by_id: str = Field(foreign_key="users.id", max_length=36, nullable=False)
+    created_at: datetime = Field(
+        default_factory=utc_now,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
+class CertificateIssuance(SQLModel, table=True):
+    """Audit & issuance history for Section 18A Tax Exemption Certificates."""
+
+    __tablename__ = "certificate_issuances"
+
+    id: str = Field(default_factory=new_id, primary_key=True, max_length=36)
+    certificate_reference: str = Field(
+        sa_column=Column(String(48), unique=True, index=True, nullable=False)
+    )
+    person_id: str = Field(foreign_key="persons.id", index=True, max_length=36, nullable=False)
+    donor_name: str = Field(sa_column=Column(String(160), nullable=False))
+    donor_email: Optional[str] = Field(default=None, sa_column=Column(String(255), nullable=True))
+    donor_address: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    donor_postal_code: Optional[str] = Field(default=None, sa_column=Column(String(20), nullable=True))
+    donation_transaction_ids: str = Field(sa_column=Column(Text, nullable=False))  # JSON list of ref codes
+    certified_amount: Decimal = Field(sa_column=Column(MONEY_COL, nullable=False))
+    donation_date_from: Optional[date] = Field(default=None, nullable=True)
+    donation_date_to: Optional[date] = Field(default=None, nullable=True)
+    payment_type: str = Field(sa_column=Column(String(32), nullable=False))
+    donation_purpose: str = Field(sa_column=Column(String(64), nullable=False))
+    issued_at: datetime = Field(
+        default_factory=utc_now,
+        sa_column=Column(DateTime(timezone=True), index=True, nullable=False),
+    )
+    generated_by_id: str = Field(foreign_key="users.id", max_length=36, nullable=False)
     created_at: datetime = Field(
         default_factory=utc_now,
         sa_column=Column(DateTime(timezone=True), nullable=False),

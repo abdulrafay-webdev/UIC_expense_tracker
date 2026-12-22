@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Search, Users, ArrowRight } from "lucide-react";
+import { Plus, Search, Users, ArrowRight, Award } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatDate, formatPKR } from "@/lib/format";
 import type { PersonSummary } from "@/lib/types";
@@ -19,6 +19,7 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/Toast";
+import { Certificate18AModal } from "@/components/certificates/Certificate18AModal";
 
 export default function PersonsPage() {
   const toast = useToast();
@@ -32,6 +33,7 @@ export default function PersonsPage() {
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [certTarget, setCertTarget] = useState<PersonSummary | null>(null);
 
   const loadPersons = useCallback(async () => {
     setLoading(true);
@@ -153,6 +155,18 @@ export default function PersonsPage() {
                   <p className="mt-2 text-[11px] text-gray-400">
                     Last contribution: {formatDate(p.last_contribution_date)}
                   </p>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setCertTarget(p);
+                    }}
+                    className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#d3ded8] bg-[#f8fbf9] px-3 py-1.5 text-xs font-medium text-[#0f5132] hover:bg-[#eef6f1]"
+                  >
+                    <Award className="h-3.5 w-3.5" />
+                    Download 18A Certificate
+                  </button>
                 </div>
               </Card>
             </Link>
@@ -203,6 +217,12 @@ export default function PersonsPage() {
           </div>
         </form>
       </Modal>
+
+      <Certificate18AModal
+        open={Boolean(certTarget)}
+        onClose={() => setCertTarget(null)}
+        person={certTarget}
+      />
     </div>
   );
 }
