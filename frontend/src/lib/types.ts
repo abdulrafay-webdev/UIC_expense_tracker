@@ -128,6 +128,7 @@ export interface IncomeRecord {
   amount: string;
   payment_method: PaymentMethod;
   transaction_date: string;
+  on_account_of: string | null;
   description: string | null;
   external_reference: string | null;
   status: TransactionStatus;
@@ -257,4 +258,45 @@ export interface SettingItem {
   setting_value: string;
   description: string | null;
   updated_at: string;
+}
+
+export type LoanStatus = "ACTIVE" | "PARTIAL" | "PAID";
+
+export interface LoanLiability {
+  id: string;
+  reference_code: string;
+  lender_name: string;
+  lender_phone: string | null;
+  amount: string;
+  paid_amount: string;
+  remaining_amount: string;
+  payment_method: PaymentMethod;
+  taken_date: string;
+  due_date: string | null;
+  status: LoanStatus;
+  description: string | null;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface LoanRepayment {
+  id: string;
+  reference_code: string;
+  amount: string;
+  payment_method: PaymentMethod;
+  payment_date: string;
+  notes: string | null;
+  created_by_name: string;
+  created_at: string;
+}
+
+export interface LoansListResponse {
+  summary: {
+    total_borrowed: string;
+    total_paid: string;
+    total_outstanding: string;
+    active_count: number;
+    total_count: number;
+  };
+  items: LoanLiability[];
 }

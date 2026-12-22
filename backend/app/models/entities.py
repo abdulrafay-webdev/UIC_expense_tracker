@@ -155,6 +155,7 @@ class IncomeTransaction(SQLModel, table=True):
     amount: Decimal = Field(sa_column=Column(MONEY_COL, nullable=False))
     payment_method: str = Field(sa_column=Column(String(16), index=True, nullable=False))
     transaction_date: date = Field(index=True, nullable=False)
+    on_account_of: Optional[str] = Field(default=None, sa_column=Column(String(160), nullable=True))
     description: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
     external_reference: Optional[str] = Field(default=None, sa_column=Column(String(120), nullable=True))
     status: str = Field(
@@ -356,3 +357,61 @@ class ReferenceCounter(SQLModel, table=True):
     prefix: str = Field(sa_column=Column(String(16), nullable=False))
     year: int = Field(nullable=False)
     last_value: int = Field(default=0, nullable=False)
+
+
+class LoanStatus(str, Enum):
+    ACTIVE = "ACTIVE"
+    PARTIAL = "PARTIAL"
+    PAID = "PAID"
+
+
+class LoanLiability(SQLModel, table=True):
+    __tablename__ = "loans_liabilities"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_loan_amount_positive"),
+        CheckConstraint("paid_amount >= 0", name="ck_loan_paid_non_negative"),
+    )
+
+    id: str = Field(default_factory=new_id, primary_key=True, max_length=36)
+    reference_code: str = Field(sa_column=Column(String(40), unique=True, index=True, nullable=False))
+    lender_name: str = Field(sa_column=Column(String(160), index=True, nullable=False))
+    lender_phone: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
+    amount: Decimal = Field(sa_column=Column(MONEY_COL, nullable=False))
+    paid_amount: Decimal = Field(default=Decimal("0.00"), sa_column=Column(MONEY_COL, nullable=False))
+    payment_method: str = Field(sa_column=Column(String(16), nullable=False))
+    taken_date: date = Field(index=True, nullable=False)
+    due_date: Optional[date] = Field(default=None, index=True, nullable=True)
+    status: str = Field(
+        default=LoanStatus.ACTIVE.value,
+        sa_column=Column(String(16), index=True, nullable=False),
+    )
+    description: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    created_by_id: str = Field(foreign_key="users.id", max_length=36, nullable=False)
+    created_at: datetime = Field(
+        default_factory=utc_now,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+    updated_at: datetime = Field(
+        default_factory=utc_now,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
+
+
+class LoanRepayment(SQLModel, table=True):
+    __tablename__ = "loan_repayments"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_loan_repayment_amount_positive"),
+    )
+
+    id: str = Field(default_factory=new_id, primary_key=True, max_length=36)
+    reference_code: str = Field(sa_column=Column(String(40), unique=True, index=True, nullable=False))
+    loan_id: str = Field(foreign_key="loans_liabilities.id", index=True, max_length=36, nullable=False)
+    amount: Decimal = Field(sa_column=Column(MONEY_COL, nullable=False))
+    payment_method: str = Field(sa_column=Column(String(16), nullable=False))
+    payment_date: date = Field(index=True, nullable=False)
+    notes: Optional[str] = Field(default=None, sa_column=Column(Text, nullable=True))
+    created_by_id: str = Field(foreign_key="users.id", max_length=36, nullable=False)
+    created_at: datetime = Field(
+        default_factory=utc_now,
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )

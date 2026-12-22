@@ -405,6 +405,177 @@ def generate_pdf_report(report: dict, person_names: Dict[str, str]) -> bytes:
     return buf.getvalue()
 
 
+def generate_person_invoice_pdf(
+    *,
+    invoice_title: str,
+    person_name: str,
+    person_phone: str | None,
+    transactions: list[dict],
+) -> bytes:
+    """Generate a branded PDF Invoice / Receipt for a person's contribution(s) with embedded logo."""
+    from pathlib import Path
+    from reportlab.platypus import Image as RLImage
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=A4,
+        leftMargin=16 * mm,
+        rightMargin=16 * mm,
+        topMargin=16 * mm,
+        bottomMargin=16 * mm,
+        title=f"Usmania Islamic Center - {invoice_title}",
+    )
+    styles = getSampleStyleSheet()
+    green = colors.HexColor("#0F5132")
+    light_green = colors.HexColor("#ECF4EF")
+    gold = colors.HexColor("#B8892D")
+    border_col = colors.HexColor("#D1DBD5")
+
+    title_style = ParagraphStyle(
+        "UICInvTitle",
+        parent=styles["Heading1"],
+        textColor=green,
+        fontSize=17,
+        spaceAfter=2,
+    )
+    subtitle_style = ParagraphStyle(
+        "UICInvSub",
+        parent=styles["Normal"],
+        textColor=colors.HexColor("#4B5563"),
+        fontSize=9.5,
+        spaceAfter=2,
+    )
+    section_style = ParagraphStyle(
+        "UICInvSec",
+        parent=styles["Heading2"],
+        textColor=green,
+        fontSize=11.5,
+        spaceBefore=12,
+        spaceAfter=6,
+    )
+    normal_style = ParagraphStyle(
+        "UICInvNorm",
+        parent=styles["Normal"],
+        textColor=colors.HexColor("#1F2937"),
+        fontSize=9,
+    )
+
+    logo_path = Path(__file__).resolve().parent.parent / "assets" / "logo.png"
+    header_cells = []
+    if logo_path.exists():
+        header_cells.append(RLImage(str(logo_path), width=18 * mm, height=18 * mm))
+    else:
+        header_cells.append("")
+
+    header_text = [
+        Paragraph("Usmania Islamic Center", title_style),
+        Paragraph(invoice_title, subtitle_style),
+    ]
+    header_cells.append(header_text)
+
+    header_tbl = Table([header_cells], colWidths=[22 * mm, 156 * mm])
+    header_tbl.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+
+    elements = [header_tbl]
+
+    accent_tbl = Table([[""]], colWidths=[178 * mm], rowHeights=[1.5 * mm])
+    accent_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), gold)]))
+    elements.append(accent_tbl)
+    elements.append(Spacer(1, 10))
+
+    total_amount = sum(float(t.get("amount", 0)) for t in transactions if t.get("status", "POSTED") == "POSTED")
+    cash_total = sum(
+        float(t.get("amount", 0))
+        for t in transactions
+        if t.get("status", "POSTED") == "POSTED" and t.get("payment_method") == "CASH"
+    )
+    bank_total = sum(
+        float(t.get("amount", 0))
+        for t in transactions
+        if t.get("status", "POSTED") == "POSTED" and t.get("payment_method") == "BANK"
+    )
+
+    info_tbl = Table(
+        [
+            ["Contributor Name", person_name, "Phone", person_phone or "—"],
+            ["Total Contributions", _pkr(f"{total_amount:.2f}"), "Transactions", str(len(transactions))],
+            ["Cash Total", _pkr(f"{cash_total:.2f}"), "Bank Total", _pkr(f"{bank_total:.2f}")],
+        ],
+        colWidths=[34 * mm, 62 * mm, 28 * mm, 54 * mm],
+    )
+    info_tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (0, -1), light_green),
+                ("BACKGROUND", (2, 0), (2, -1), light_green),
+                ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+                ("FONTNAME", (2, 0), (2, -1), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 9),
+                ("GRID", (0, 0), (-1, -1), 0.5, border_col),
+                ("PADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+    elements.append(info_tbl)
+
+    elements.append(Paragraph("Contribution Details", section_style))
+    tx_rows = [["Ref ID", "Date", "On Account Of", "Method", "Amount (PKR)", "Description"]]
+    for t in transactions:
+        tx_rows.append(
+            [
+                t.get("reference_code", ""),
+                t.get("transaction_date", ""),
+                (t.get("on_account_of") or "—")[:26],
+                t.get("payment_method", ""),
+                _pkr(str(t.get("amount", "0.00"))),
+                (t.get("description") or "—")[:45],
+            ]
+        )
+
+    tx_tbl = Table(
+        tx_rows,
+        colWidths=[27 * mm, 21 * mm, 32 * mm, 16 * mm, 30 * mm, 52 * mm],
+        repeatRows=1,
+    )
+    tx_tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), green),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 7.8),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, light_green]),
+                ("GRID", (0, 0), (-1, -1), 0.5, border_col),
+                ("PADDING", (0, 0), (-1, -1), 4),
+                ("ALIGN", (4, 0), (4, -1), "RIGHT"),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ]
+        )
+    )
+    elements.append(tx_tbl)
+    elements.append(Spacer(1, 14))
+    elements.append(
+        Paragraph(
+            "Thank you for your generous contribution to Usmania Islamic Center. "
+            "This is a system-generated receipt.",
+            normal_style,
+        )
+    )
+
+    doc.build(elements)
+    return buf.getvalue()
+
+
 def generate_expenses_with_receipts_pdf(expenses_data: list[dict]) -> bytes:
     """Generate a detailed Expense PDF including embedded receipt images for each entry."""
     import httpx
@@ -552,6 +723,177 @@ def generate_expenses_with_receipts_pdf(expenses_data: list[dict]) -> bytes:
 
             block.append(Spacer(1, 8))
             elements.append(KeepTogether(block))
+
+    doc.build(elements)
+    return buf.getvalue()
+
+
+def generate_person_invoice_pdf(
+    *,
+    invoice_title: str,
+    person_name: str,
+    person_phone: str | None,
+    transactions: list[dict],
+) -> bytes:
+    """Generate a branded PDF Invoice / Receipt for a person's contribution(s) with embedded logo."""
+    from pathlib import Path
+    from reportlab.platypus import Image as RLImage
+
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buf,
+        pagesize=A4,
+        leftMargin=16 * mm,
+        rightMargin=16 * mm,
+        topMargin=16 * mm,
+        bottomMargin=16 * mm,
+        title=f"Usmania Islamic Center - {invoice_title}",
+    )
+    styles = getSampleStyleSheet()
+    green = colors.HexColor("#0F5132")
+    light_green = colors.HexColor("#ECF4EF")
+    gold = colors.HexColor("#B8892D")
+    border_col = colors.HexColor("#D1DBD5")
+
+    title_style = ParagraphStyle(
+        "UICInvTitle",
+        parent=styles["Heading1"],
+        textColor=green,
+        fontSize=17,
+        spaceAfter=2,
+    )
+    subtitle_style = ParagraphStyle(
+        "UICInvSub",
+        parent=styles["Normal"],
+        textColor=colors.HexColor("#4B5563"),
+        fontSize=9.5,
+        spaceAfter=2,
+    )
+    section_style = ParagraphStyle(
+        "UICInvSec",
+        parent=styles["Heading2"],
+        textColor=green,
+        fontSize=11.5,
+        spaceBefore=12,
+        spaceAfter=6,
+    )
+    normal_style = ParagraphStyle(
+        "UICInvNorm",
+        parent=styles["Normal"],
+        textColor=colors.HexColor("#1F2937"),
+        fontSize=9,
+    )
+
+    logo_path = Path(__file__).resolve().parent.parent / "assets" / "logo.png"
+    header_cells = []
+    if logo_path.exists():
+        header_cells.append(RLImage(str(logo_path), width=18 * mm, height=18 * mm))
+    else:
+        header_cells.append("")
+
+    header_text = [
+        Paragraph("Usmania Islamic Center", title_style),
+        Paragraph(invoice_title, subtitle_style),
+    ]
+    header_cells.append(header_text)
+
+    header_tbl = Table([header_cells], colWidths=[22 * mm, 156 * mm])
+    header_tbl.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+
+    elements = [header_tbl]
+
+    accent_tbl = Table([[""]], colWidths=[178 * mm], rowHeights=[1.5 * mm])
+    accent_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), gold)]))
+    elements.append(accent_tbl)
+    elements.append(Spacer(1, 10))
+
+    total_amount = sum(float(t.get("amount", 0)) for t in transactions if t.get("status", "POSTED") == "POSTED")
+    cash_total = sum(
+        float(t.get("amount", 0))
+        for t in transactions
+        if t.get("status", "POSTED") == "POSTED" and t.get("payment_method") == "CASH"
+    )
+    bank_total = sum(
+        float(t.get("amount", 0))
+        for t in transactions
+        if t.get("status", "POSTED") == "POSTED" and t.get("payment_method") == "BANK"
+    )
+
+    info_tbl = Table(
+        [
+            ["Contributor Name", person_name, "Phone", person_phone or "—"],
+            ["Total Contributions", _pkr(f"{total_amount:.2f}"), "Transactions", str(len(transactions))],
+            ["Cash Total", _pkr(f"{cash_total:.2f}"), "Bank Total", _pkr(f"{bank_total:.2f}")],
+        ],
+        colWidths=[34 * mm, 62 * mm, 28 * mm, 54 * mm],
+    )
+    info_tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (0, -1), light_green),
+                ("BACKGROUND", (2, 0), (2, -1), light_green),
+                ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+                ("FONTNAME", (2, 0), (2, -1), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 9),
+                ("GRID", (0, 0), (-1, -1), 0.5, border_col),
+                ("PADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+    elements.append(info_tbl)
+
+    elements.append(Paragraph("Contribution Details", section_style))
+    tx_rows = [["Ref ID", "Date", "On Account Of", "Method", "Amount (PKR)", "Description"]]
+    for t in transactions:
+        tx_rows.append(
+            [
+                t.get("reference_code", ""),
+                t.get("transaction_date", ""),
+                (t.get("on_account_of") or "—")[:26],
+                t.get("payment_method", ""),
+                _pkr(str(t.get("amount", "0.00"))),
+                (t.get("description") or "—")[:45],
+            ]
+        )
+
+    tx_tbl = Table(
+        tx_rows,
+        colWidths=[27 * mm, 21 * mm, 32 * mm, 16 * mm, 30 * mm, 52 * mm],
+        repeatRows=1,
+    )
+    tx_tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), green),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 7.8),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, light_green]),
+                ("GRID", (0, 0), (-1, -1), 0.5, border_col),
+                ("PADDING", (0, 0), (-1, -1), 4),
+                ("ALIGN", (4, 0), (4, -1), "RIGHT"),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ]
+        )
+    )
+    elements.append(tx_tbl)
+    elements.append(Spacer(1, 14))
+    elements.append(
+        Paragraph(
+            "Thank you for your generous contribution to Usmania Islamic Center. "
+            "This is a system-generated receipt.",
+            normal_style,
+        )
+    )
 
     doc.build(elements)
     return buf.getvalue()

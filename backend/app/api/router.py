@@ -8,6 +8,7 @@ from app.api.routes import (
     auth,
     dashboard,
     expenses,
+    loans,
     opening_balances,
     receipts,
     reports,
@@ -25,6 +26,7 @@ api_router.include_router(opening_balances.router)
 api_router.include_router(income_router)
 api_router.include_router(persons_router)
 api_router.include_router(expenses.router)
+api_router.include_router(loans.router)
 api_router.include_router(receipts.router)
 api_router.include_router(transactions.router)
 api_router.include_router(reports.router)

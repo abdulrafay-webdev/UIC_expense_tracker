@@ -2,8 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Search, RotateCcw, TrendingUp } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { Plus, Search, RotateCcw, TrendingUp, FileText } from "lucide-react";
+import { apiFetch, downloadReportFile } from "@/lib/api";
 import {
   PAYMENT_METHODS,
   formatDate,
@@ -53,10 +53,30 @@ export default function IncomeManagementPage() {
   const [amount, setAmount] = useState("");
   const [payMethod, setPayMethod] = useState<PaymentMethod>("CASH");
   const [txDate, setTxDate] = useState(todayISO());
+  const [onAccountOf, setOnAccountOf] = useState("");
   const [description, setDescription] = useState("");
   const [externalRef, setExternalRef] = useState("");
   const [idemKey, setIdemKey] = useState(() => generateIdempotencyKey("inc"));
   const [saving, setSaving] = useState(false);
+
+  // Description Modal
+  const [descTarget, setDescTarget] = useState<IncomeRecord | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  const handleDownloadInvoice = async (rec: IncomeRecord) => {
+    setDownloadingId(rec.id);
+    try {
+      await downloadReportFile(
+        `/admin/income/${rec.id}/invoice/pdf`,
+        `uic-invoice-${rec.reference_code}.pdf`
+      );
+      toast.success("Invoice downloaded", `PDF ready for ${rec.person_name}.`);
+    } catch (err) {
+      toast.error("Download failed", err instanceof Error ? err.message : undefined);
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   // Reversal Modal
   const [revTarget, setRevTarget] = useState<IncomeRecord | null>(null);
@@ -125,6 +145,7 @@ export default function IncomeManagementPage() {
           amount: amt.toFixed(2),
           payment_method: payMethod,
           transaction_date: txDate,
+          on_account_of: onAccountOf.trim() || null,
           description: description.trim() || null,
           external_reference: externalRef.trim() || null,
           idempotency_key: idemKey,
@@ -135,6 +156,7 @@ export default function IncomeManagementPage() {
       setPersonName("");
       setPersonPhone("");
       setAmount("");
+      setOnAccountOf("");
       setDescription("");
       setExternalRef("");
       setIdemKey(generateIdempotencyKey("inc"));
@@ -267,6 +289,7 @@ export default function IncomeManagementPage() {
                     <th className="px-4 py-3 text-right">Amount</th>
                     <th className="px-4 py-3">Method</th>
                     <th className="px-4 py-3">Date</th>
+                    <th className="px-4 py-3">On Account Of</th>
                     <th className="px-4 py-3">Description</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3">Created By</th>
@@ -298,8 +321,22 @@ export default function IncomeManagementPage() {
                       <td className="px-4 py-3 whitespace-nowrap text-gray-600">
                         {formatDate(r.transaction_date)}
                       </td>
-                      <td className="px-4 py-3 max-w-[200px] truncate text-gray-600">
-                        {r.description || "—"}
+                      <td className="px-4 py-3 max-w-[160px] truncate text-gray-700 font-medium">
+                        {r.on_account_of || "—"}
+                      </td>
+                      <td className="px-4 py-3 max-w-[200px]">
+                        {r.description ? (
+                          <button
+                            type="button"
+                            onClick={() => setDescTarget(r)}
+                            className="max-w-[200px] truncate block text-left text-[#0f5132] hover:underline"
+                            title="Click to view full description"
+                          >
+                            {r.description}
+                          </button>
+                        ) : (
+                          <span className="text-gray-400">—</span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <Badge variant={r.status === "POSTED" ? "green" : "red"}>
@@ -311,6 +348,16 @@ export default function IncomeManagementPage() {
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadInvoice(r)}
+                            disabled={downloadingId === r.id}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#0f5132] hover:bg-[#eef6f1] disabled:opacity-50"
+                            title="Download Invoice PDF"
+                          >
+                            <FileText className="h-3.5 w-3.5" />
+                            {downloadingId === r.id ? "..." : "Invoice"}
+                          </button>
                           <Link
                             href={`/admin/persons/${r.person_id}`}
                             className="rounded-lg px-2 py-1 text-xs font-medium text-[#0f5132] hover:bg-[#eef6f1]"
@@ -461,6 +508,16 @@ export default function IncomeManagementPage() {
           </div>
 
           <div>
+            <FieldLabel hint="Optional">On Account Of</FieldLabel>
+            <Input
+              value={onAccountOf}
+              onChange={(e) => setOnAccountOf(e.target.value)}
+              placeholder="e.g., Monthly Donation, Zakat, Building Fund"
+              maxLength={160}
+            />
+          </div>
+
+          <div>
             <FieldLabel hint="Optional">Description</FieldLabel>
             <Textarea
               rows={2}
@@ -479,6 +536,45 @@ export default function IncomeManagementPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Full Description Modal */}
+      <Modal
+        open={Boolean(descTarget)}
+        onClose={() => setDescTarget(null)}
+        title={descTarget ? `${descTarget.person_name} — ${descTarget.reference_code}` : "Contribution Details"}
+        description={descTarget ? `Date: ${formatDate(descTarget.transaction_date)} · Amount: ${formatPKR(descTarget.amount, true)}` : undefined}
+      >
+        {descTarget && (
+          <div className="space-y-4 text-sm">
+            {descTarget.on_account_of && (
+              <div>
+                <p className="text-xs font-medium text-gray-500">On Account Of</p>
+                <p className="font-medium text-[#0b3d26] mt-0.5">{descTarget.on_account_of}</p>
+              </div>
+            )}
+            <div>
+              <p className="text-xs font-medium text-gray-500">Full Description</p>
+              <p className="mt-1 rounded-xl border border-[#e8eeeb] bg-[#f6f8f7] p-3.5 text-gray-800 whitespace-pre-wrap break-words">
+                {descTarget.description || "No description provided."}
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                loading={downloadingId === descTarget.id}
+                onClick={() => handleDownloadInvoice(descTarget)}
+              >
+                <FileText className="h-4 w-4" />
+                Download Invoice PDF
+              </Button>
+              <Button size="sm" onClick={() => setDescTarget(null)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Reversal Modal */}

@@ -167,6 +167,7 @@ class IncomeCreateRequest(BaseModel):
     amount: Decimal = Field(..., gt=0, decimal_places=2)
     payment_method: PaymentMethod
     transaction_date: date
+    on_account_of: Optional[str] = Field(default=None, max_length=160)
     description: Optional[str] = Field(default=None, max_length=500)
     external_reference: Optional[str] = Field(default=None, max_length=120)
     idempotency_key: Optional[str] = Field(default=None, max_length=120)
@@ -187,6 +188,7 @@ class AdditionalContributionRequest(BaseModel):
     amount: Decimal = Field(..., gt=0, decimal_places=2)
     payment_method: PaymentMethod
     transaction_date: date
+    on_account_of: Optional[str] = Field(default=None, max_length=160)
     description: Optional[str] = Field(default=None, max_length=500)
     external_reference: Optional[str] = Field(default=None, max_length=120)
     idempotency_key: Optional[str] = Field(default=None, max_length=120)
@@ -205,6 +207,7 @@ class IncomeResponse(BaseModel):
     amount: str
     payment_method: str
     transaction_date: date
+    on_account_of: Optional[str] = None
     description: Optional[str] = None
     external_reference: Optional[str] = None
     status: str

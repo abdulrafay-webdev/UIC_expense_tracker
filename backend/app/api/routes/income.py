@@ -5,7 +5,7 @@ import math
 from datetime import date
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
@@ -36,6 +36,7 @@ from app.schemas.api import (
     ReversalRequest,
 )
 from app.services.audit import log_audit
+from app.services.exports import generate_person_invoice_pdf
 from app.services.ledger import ZERO, format_money, next_reference_code, to_money
 
 persons_router = APIRouter(prefix="/admin/persons", tags=["Persons"])
@@ -66,6 +67,7 @@ def _build_income_response(
         amount=format_money(inc.amount),
         payment_method=inc.payment_method,
         transaction_date=inc.transaction_date,
+        on_account_of=inc.on_account_of,
         description=inc.description,
         external_reference=inc.external_reference,
         status=inc.status,
@@ -83,6 +85,7 @@ def _create_income_tx(
     amount,
     payment_method: PaymentMethod,
     transaction_date: date,
+    on_account_of: Optional[str] = None,
     description: Optional[str],
     external_reference: Optional[str],
     idempotency_key: Optional[str],
@@ -104,6 +107,7 @@ def _create_income_tx(
         amount=amount,
         payment_method=payment_method.value,
         transaction_date=transaction_date,
+        on_account_of=on_account_of.strip() if on_account_of else None,
         description=description.strip() if description else None,
         external_reference=external_reference.strip() if external_reference else None,
         status=TransactionStatus.POSTED.value,
@@ -341,6 +345,7 @@ def add_person_contribution(
         amount=payload.amount,
         payment_method=payload.payment_method,
         transaction_date=payload.transaction_date,
+        on_account_of=payload.on_account_of,
         description=payload.description,
         external_reference=payload.external_reference,
         idempotency_key=payload.idempotency_key,
@@ -394,6 +399,7 @@ def create_income(
         amount=payload.amount,
         payment_method=payload.payment_method,
         transaction_date=payload.transaction_date,
+        on_account_of=payload.on_account_of,
         description=payload.description,
         external_reference=payload.external_reference,
         idempotency_key=payload.idempotency_key,
@@ -466,6 +472,83 @@ def list_income(
     )
 
 
+@persons_router.get("/{person_id}/invoice/pdf")
+def download_person_invoice_pdf(
+    person_id: str,
+    _admin: User = Depends(require_super_admin),
+    session: Session = Depends(get_session),
+) -> Response:
+    person = session.get(Person, person_id)
+    if not person:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Person not found.")
+
+    txs = session.exec(
+        select(IncomeTransaction)
+        .where(IncomeTransaction.person_id == person_id)
+        .order_by(IncomeTransaction.transaction_date.desc(), IncomeTransaction.created_at.desc())
+    ).all()
+
+    pdf_bytes = generate_person_invoice_pdf(
+        invoice_title=f"Contributor Invoice — {person.full_name}",
+        person_name=person.full_name,
+        person_phone=person.phone,
+        transactions=[
+            {
+                "reference_code": t.reference_code,
+                "transaction_date": t.transaction_date.isoformat(),
+                "on_account_of": t.on_account_of,
+                "payment_method": t.payment_method,
+                "amount": format_money(t.amount),
+                "description": t.description,
+                "status": t.status,
+            }
+            for t in txs
+        ],
+    )
+    safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in person.full_name)[:40]
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="uic-invoice-{safe_name}.pdf"'},
+    )
+
+
+@income_router.get("/{income_id}/invoice/pdf")
+def download_income_invoice_pdf(
+    income_id: str,
+    _admin: User = Depends(require_super_admin),
+    session: Session = Depends(get_session),
+) -> Response:
+    inc = session.get(IncomeTransaction, income_id)
+    if not inc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Income transaction not found.")
+    person = session.get(Person, inc.person_id)
+    p_name = person.full_name if person else "Contributor"
+    p_phone = person.phone if person else None
+
+    pdf_bytes = generate_person_invoice_pdf(
+        invoice_title=f"Contribution Receipt / Invoice ({inc.reference_code})",
+        person_name=p_name,
+        person_phone=p_phone,
+        transactions=[
+            {
+                "reference_code": inc.reference_code,
+                "transaction_date": inc.transaction_date.isoformat(),
+                "on_account_of": inc.on_account_of,
+                "payment_method": inc.payment_method,
+                "amount": format_money(inc.amount),
+                "description": inc.description,
+                "status": inc.status,
+            }
+        ],
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="uic-invoice-{inc.reference_code}.pdf"'},
+    )
+
+
 @income_router.get("/{income_id}", response_model=IncomeResponse)
 def get_income_detail(
     income_id: str,
@@ -503,6 +586,7 @@ def add_contribution_via_income(
         amount=payload.amount,
         payment_method=payload.payment_method,
         transaction_date=payload.transaction_date,
+        on_account_of=payload.on_account_of,
         description=payload.description,
         external_reference=payload.external_reference,
         idempotency_key=payload.idempotency_key,

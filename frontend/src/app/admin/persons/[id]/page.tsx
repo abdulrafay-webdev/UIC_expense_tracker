@@ -3,8 +3,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Plus, Wallet, Banknote, Building2, Hash } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { ArrowLeft, Plus, Wallet, Banknote, Building2, Hash, FileText } from "lucide-react";
+import { apiFetch, downloadReportFile } from "@/lib/api";
 import {
   PAYMENT_METHODS,
   formatDate,
@@ -47,10 +47,30 @@ export default function PersonProfilePage() {
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("CASH");
   const [txDate, setTxDate] = useState(todayISO());
+  const [onAccountOf, setOnAccountOf] = useState("");
   const [desc, setDesc] = useState("");
   const [extRef, setExtRef] = useState("");
   const [idemKey, setIdemKey] = useState(() => generateIdempotencyKey("contrib"));
   const [saving, setSaving] = useState(false);
+
+  const [descTarget, setDescTarget] = useState<IncomeRecord | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+
+  const handleDownloadPersonInvoice = async () => {
+    if (!person) return;
+    setDownloadingPdf(true);
+    try {
+      await downloadReportFile(
+        `/admin/persons/${person.id}/invoice/pdf`,
+        `uic-invoice-${person.full_name.replace(/\s+/g, "_")}.pdf`
+      );
+      toast.success("Invoice downloaded", `Full contribution invoice ready for ${person.full_name}.`);
+    } catch (err) {
+      toast.error("Download failed", err instanceof Error ? err.message : undefined);
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   const loadProfile = useCallback(async () => {
     if (!personId) return;
@@ -93,6 +113,7 @@ export default function PersonProfilePage() {
           amount: amt.toFixed(2),
           payment_method: method,
           transaction_date: txDate,
+          on_account_of: onAccountOf.trim() || null,
           description: desc.trim() || null,
           external_reference: extRef.trim() || null,
           idempotency_key: idemKey,
@@ -101,6 +122,7 @@ export default function PersonProfilePage() {
       toast.success("Contribution added", `${res.reference_code} — ${formatPKR(res.amount, true)}`);
       setAddOpen(false);
       setAmount("");
+      setOnAccountOf("");
       setDesc("");
       setExtRef("");
       setIdemKey(generateIdempotencyKey("contrib"));
@@ -132,15 +154,25 @@ export default function PersonProfilePage() {
           description={person?.phone ? `Phone: ${person.phone}` : "Individual contribution history"}
           actions={
             person && (
-              <Button
-                onClick={() => {
-                  setIdemKey(generateIdempotencyKey("contrib"));
-                  setAddOpen(true);
-                }}
-              >
-                <Plus className="h-4 w-4" />
-                Add Contribution
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="outline"
+                  loading={downloadingPdf}
+                  onClick={handleDownloadPersonInvoice}
+                >
+                  <FileText className="h-4 w-4" />
+                  Download Invoice PDF
+                </Button>
+                <Button
+                  onClick={() => {
+                    setIdemKey(generateIdempotencyKey("contrib"));
+                    setAddOpen(true);
+                  }}
+                >
+                  <Plus className="h-4 w-4" />
+                  Add Contribution
+                </Button>
+              </div>
             )
           }
         />
@@ -246,6 +278,7 @@ export default function PersonProfilePage() {
                       <th className="px-4 py-3">Date</th>
                       <th className="px-4 py-3">Payment Method</th>
                       <th className="px-4 py-3 text-right">Amount</th>
+                      <th className="px-4 py-3">On Account Of</th>
                       <th className="px-4 py-3">Description</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3">Recorded By</th>
@@ -268,8 +301,21 @@ export default function PersonProfilePage() {
                         <td className="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap">
                           {formatPKR(h.amount, true)}
                         </td>
-                        <td className="px-4 py-3 text-gray-600 max-w-xs">
-                          {h.description || "—"}
+                        <td className="px-4 py-3 text-gray-700 font-medium max-w-[160px] truncate">
+                          {h.on_account_of || "—"}
+                        </td>
+                        <td className="px-4 py-3 max-w-xs">
+                          {h.description ? (
+                            <button
+                              type="button"
+                              onClick={() => setDescTarget(h)}
+                              className="max-w-xs truncate block text-left text-[#0f5132] hover:underline"
+                            >
+                              {h.description}
+                            </button>
+                          ) : (
+                            <span className="text-gray-400">—</span>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <Badge variant={h.status === "POSTED" ? "green" : "red"}>
@@ -342,6 +388,15 @@ export default function PersonProfilePage() {
                 </div>
               </div>
               <div>
+                <FieldLabel hint="Optional">On Account Of</FieldLabel>
+                <Input
+                  value={onAccountOf}
+                  onChange={(e) => setOnAccountOf(e.target.value)}
+                  placeholder="e.g., Monthly Donation, Zakat, Building Fund"
+                  maxLength={160}
+                />
+              </div>
+              <div>
                 <FieldLabel hint="Optional">Description</FieldLabel>
                 <Textarea
                   rows={2}
@@ -359,6 +414,34 @@ export default function PersonProfilePage() {
                 </Button>
               </div>
             </form>
+          </Modal>
+          <Modal
+            open={Boolean(descTarget)}
+            onClose={() => setDescTarget(null)}
+            title={descTarget ? `Contribution — ${descTarget.reference_code}` : "Contribution Details"}
+            description={descTarget ? `Date: ${formatDate(descTarget.transaction_date)} · Amount: ${formatPKR(descTarget.amount, true)}` : undefined}
+          >
+            {descTarget && (
+              <div className="space-y-4 text-sm">
+                {descTarget.on_account_of && (
+                  <div>
+                    <p className="text-xs font-medium text-gray-500">On Account Of</p>
+                    <p className="font-medium text-[#0b3d26] mt-0.5">{descTarget.on_account_of}</p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-xs font-medium text-gray-500">Full Description</p>
+                  <p className="mt-1 rounded-xl border border-[#e8eeeb] bg-[#f6f8f7] p-3.5 text-gray-800 whitespace-pre-wrap break-words">
+                    {descTarget.description || "No description provided."}
+                  </p>
+                </div>
+                <div className="flex justify-end">
+                  <Button size="sm" onClick={() => setDescTarget(null)}>
+                    Close
+                  </Button>
+                </div>
+              </div>
+            )}
           </Modal>
         </>
       )}
