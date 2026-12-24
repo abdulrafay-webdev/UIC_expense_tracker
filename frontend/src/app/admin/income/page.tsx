@@ -460,7 +460,7 @@ export default function IncomeManagementPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <FieldLabel required>Amount (PKR)</FieldLabel>
+              <FieldLabel required>Amount</FieldLabel>
               <Input
                 type="number"
                 min="0.01"

@@ -188,7 +188,7 @@ export default function OpeningBalancePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <FieldLabel htmlFor="ob-cash" required>
-                  Opening Cash Balance (PKR)
+                  Opening Cash Balance
                 </FieldLabel>
                 <Input
                   id="ob-cash"
@@ -204,7 +204,7 @@ export default function OpeningBalancePage() {
               </div>
               <div>
                 <FieldLabel htmlFor="ob-bank" required>
-                  Opening Bank/Account Balance (PKR)
+                  Opening Bank/Account Balance
                 </FieldLabel>
                 <Input
                   id="ob-bank"
@@ -424,7 +424,7 @@ export default function OpeningBalancePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <FieldLabel required>Amount (PKR)</FieldLabel>
+              <FieldLabel required>Amount</FieldLabel>
               <Input
                 type="number"
                 min="0.01"

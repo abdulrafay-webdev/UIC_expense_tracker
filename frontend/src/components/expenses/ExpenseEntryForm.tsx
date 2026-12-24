@@ -184,7 +184,7 @@ export function ExpenseEntryForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <FieldLabel htmlFor="exp-amount" required>
-            Amount (PKR)
+            Amount
           </FieldLabel>
           <Input
             id="exp-amount"

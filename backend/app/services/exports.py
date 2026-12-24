@@ -17,9 +17,9 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 def _pkr(val: str) -> str:
     try:
         num = float(val)
-        return f"PKR {num:,.2f}"
+        return f"{num:,.2f}"
     except Exception:
-        return f"PKR {val}"
+        return f"{val}"
 
 
 def generate_csv_report(report: dict, person_names: Dict[str, str]) -> bytes:
@@ -32,7 +32,7 @@ def generate_csv_report(report: dict, person_names: Dict[str, str]) -> bytes:
     writer.writerow([])
 
     s = report["summary"]
-    writer.writerow(["FINANCIAL SUMMARY", "Amount (PKR)"])
+    writer.writerow(["FINANCIAL SUMMARY", "Amount"])
     writer.writerow(["Opening Balance (Cash + Bank)", s["opening_balance"]])
     writer.writerow(["Opening Cash Balance", s["opening_cash_balance"]])
     writer.writerow(["Opening Bank Balance", s["opening_bank_balance"]])
@@ -52,14 +52,14 @@ def generate_csv_report(report: dict, person_names: Dict[str, str]) -> bytes:
     writer.writerow(["Income Transactions", ir["transaction_count"]])
     writer.writerow([])
 
-    writer.writerow(["EXPENSE BY CATEGORY", "Amount (PKR)", "Share (%)"])
+    writer.writerow(["EXPENSE BY CATEGORY", "Amount", "Share (%)"])
     for row in report["expense_report"]["categories"]:
         writer.writerow([row["label"], row["amount"], f"{row['percentage']:.2f}%"])
     writer.writerow(["Total Expenses", report["expense_report"]["total_expenses"], "100.00%"])
     writer.writerow([])
 
     writer.writerow(["INCOME TRANSACTIONS"])
-    writer.writerow(["Transaction ID", "Date", "Person", "Payment Method", "Amount (PKR)", "Description"])
+    writer.writerow(["Transaction ID", "Date", "Person", "Payment Method", "Amount", "Description"])
     for r in report["income_transactions"]:
         writer.writerow(
             [
@@ -75,7 +75,7 @@ def generate_csv_report(report: dict, person_names: Dict[str, str]) -> bytes:
 
     writer.writerow(["EXPENSE TRANSACTIONS"])
     writer.writerow(
-        ["Transaction ID", "Date", "Category", "Vendor", "Payment Method", "Amount (PKR)", "Description"]
+        ["Transaction ID", "Date", "Category", "Vendor", "Payment Method", "Amount", "Description"]
     )
     for r in report["expense_transactions"]:
         writer.writerow(
@@ -108,12 +108,12 @@ def generate_xlsx_report(report: dict, person_names: Dict[str, str]) -> bytes:
     ws["A1"].font = title_font
     ws["A2"] = report["title"]
     ws["A2"].font = Font(bold=True, size=12)
-    ws["A3"] = f"Period: {report['start_date']} to {report['end_date']} (PKR)"
+    ws["A3"] = f"Period: {report['start_date']} to {report['end_date']}"
 
     row_idx = 5
     ws.cell(row=row_idx, column=1, value="Summary Metric").fill = header_fill
     ws.cell(row=row_idx, column=1).font = header_font
-    ws.cell(row=row_idx, column=2, value="Amount (PKR)").fill = header_fill
+    ws.cell(row=row_idx, column=2, value="Amount").fill = header_fill
     ws.cell(row=row_idx, column=2).font = header_font
     row_idx += 1
 
@@ -142,7 +142,7 @@ def generate_xlsx_report(report: dict, person_names: Dict[str, str]) -> bytes:
     row_idx += 1
     ws.cell(row=row_idx, column=1, value="Expense Category").fill = section_fill
     ws.cell(row=row_idx, column=1).font = section_font
-    ws.cell(row=row_idx, column=2, value="Amount (PKR)").fill = section_fill
+    ws.cell(row=row_idx, column=2, value="Amount").fill = section_fill
     ws.cell(row=row_idx, column=2).font = section_font
     ws.cell(row=row_idx, column=3, value="Share (%)").fill = section_fill
     ws.cell(row=row_idx, column=3).font = section_font
@@ -162,7 +162,7 @@ def generate_xlsx_report(report: dict, person_names: Dict[str, str]) -> bytes:
 
     # Income sheet
     ws_inc = wb.create_sheet("Income")
-    inc_headers = ["Transaction ID", "Date", "Person", "Payment Method", "Amount (PKR)", "Description"]
+    inc_headers = ["Transaction ID", "Date", "Person", "Payment Method", "Amount", "Description"]
     for col, h in enumerate(inc_headers, start=1):
         cell = ws_inc.cell(row=1, column=col, value=h)
         cell.fill = header_fill
@@ -187,7 +187,7 @@ def generate_xlsx_report(report: dict, person_names: Dict[str, str]) -> bytes:
         "Category",
         "Vendor",
         "Payment Method",
-        "Amount (PKR)",
+        "Amount",
         "Description",
     ]
     for col, h in enumerate(exp_headers, start=1):
