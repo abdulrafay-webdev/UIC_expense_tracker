@@ -17,9 +17,9 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 def _pkr(val: str) -> str:
     try:
         num = float(val)
-        return f"{num:,.2f}"
+        return f"R {num:,.2f}"
     except Exception:
-        return f"{val}"
+        return f"R {val}"
 
 
 def generate_csv_report(report: dict, person_names: Dict[str, str]) -> bytes:

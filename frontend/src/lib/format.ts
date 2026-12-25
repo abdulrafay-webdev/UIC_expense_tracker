@@ -16,11 +16,12 @@ export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
 
 export function formatPKR(value: string | number | null | undefined, showDecimals = false): string {
   const num = Number(value ?? 0);
-  if (!Number.isFinite(num)) return "0";
-  return new Intl.NumberFormat("en-US", {
+  if (!Number.isFinite(num)) return "R 0";
+  const formatted = new Intl.NumberFormat("en-US", {
     minimumFractionDigits: showDecimals ? 2 : 0,
     maximumFractionDigits: showDecimals ? 2 : 2,
   }).format(num);
+  return `R ${formatted}`;
 }
 
 export function formatCompactPKR(value: number): string {
