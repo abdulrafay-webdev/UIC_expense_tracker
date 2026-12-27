@@ -194,21 +194,21 @@ export default function AdminDashboardPage() {
 
           {/* Primary 7 Summary Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <Card className="p-5 bg-[#0f5132] text-white border-[#0f5132] sm:col-span-2 xl:col-span-2">
+            <Card className="p-5 !bg-[#0f5132] !border-[#0f5132] text-white sm:col-span-2 xl:col-span-2 shadow-md">
               <div className="flex items-start justify-between">
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-wider text-[#d6eadc]">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#e5cb89]">
                     Total Available Balance
                   </p>
-                  <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums">
+                  <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-white">
                     {formatPKR(summary.total_available_balance, true)}
                   </p>
-                  <p className="mt-1.5 text-xs text-[#c5e2cf]">
+                  <p className="mt-1.5 text-xs font-medium text-[#d6eadc]">
                     Cash ({formatPKR(summary.current_cash_balance)}) + Bank (
                     {formatPKR(summary.current_bank_balance)})
                   </p>
                 </div>
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-[#e5cb89]">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 text-[#e5cb89]">
                   <Wallet className="h-6 w-6" />
                 </div>
               </div>
