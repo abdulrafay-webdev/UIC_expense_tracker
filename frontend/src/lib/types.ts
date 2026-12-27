@@ -44,6 +44,8 @@ export interface DashboardSummary {
   opening_cash_balance: string;
   opening_bank_balance: string;
   total_opening_balance: string;
+  remaining_loans: string;
+  remaining_liabilities: string;
   current_cash_balance: string;
   current_bank_balance: string;
   total_available_balance: string;

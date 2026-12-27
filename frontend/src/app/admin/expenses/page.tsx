@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Plus, Search, Receipt, Image as ImageIcon, RotateCcw, FileText } from "lucide-react";
+import { Plus, Search, Receipt, Image as ImageIcon, Pencil, FileText } from "lucide-react";
 import { apiFetch, downloadReportFile } from "@/lib/api";
 import {
   EXPENSE_CATEGORIES,
@@ -10,7 +10,7 @@ import {
   formatPKR,
   paymentMethodLabel,
 } from "@/lib/format";
-import type { ExpenseRecord, Paginated } from "@/lib/types";
+import type { ExpenseCategory, ExpenseRecord, Paginated, PaymentMethod } from "@/lib/types";
 import {
   Badge,
   Button,
@@ -46,10 +46,64 @@ export default function ExpenseManagementPage() {
   // Modals
   const [addOpen, setAddOpen] = useState(false);
   const [receiptTarget, setReceiptTarget] = useState<ExpenseRecord | null>(null);
-  const [revTarget, setRevTarget] = useState<ExpenseRecord | null>(null);
-  const [revReason, setRevReason] = useState("");
-  const [reversing, setReversing] = useState(false);
+  const [editTarget, setEditTarget] = useState<ExpenseRecord | null>(null);
+  const [editCategory, setEditCategory] = useState<ExpenseCategory>("PETROL");
+  const [editOtherCat, setEditOtherCat] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+  const [editMethod, setEditMethod] = useState<PaymentMethod>("CASH");
+  const [editDate, setEditDate] = useState("");
+  const [editVendor, setEditVendor] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+
+  const openEdit = (exp: ExpenseRecord) => {
+    setEditTarget(exp);
+    setEditCategory(exp.category);
+    setEditOtherCat(exp.other_category_name || "");
+    setEditAmount(exp.amount);
+    setEditMethod(exp.payment_method);
+    setEditDate(exp.expense_date);
+    setEditVendor(exp.vendor_name || "");
+    setEditDesc(exp.description || "");
+  };
+
+  const handleEditExpense = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    const amt = Number(editAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      toast.error("Invalid amount", "Please enter an amount greater than zero.");
+      return;
+    }
+    if (editCategory === "OTHER" && !editOtherCat.trim()) {
+      toast.error("Other Category Name required", "Please specify the Other Category Name.");
+      return;
+    }
+    setEditSaving(true);
+    try {
+      await apiFetch(`/expenses/${editTarget.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          category: editCategory,
+          other_category_name: editCategory === "OTHER" ? editOtherCat.trim() : null,
+          amount: amt.toFixed(2),
+          payment_method: editMethod,
+          expense_date: editDate,
+          vendor_name: editVendor.trim() || null,
+          description: editDesc.trim() || null,
+          receipt_ids: [],
+        }),
+      });
+      toast.success("Expense updated", `Updated ${editTarget.reference_code}.`);
+      setEditTarget(null);
+      loadExpenses();
+    } catch (err) {
+      toast.error("Update failed", err instanceof Error ? err.message : undefined);
+    } finally {
+      setEditSaving(false);
+    }
+  };
 
   const handleExportPdf = async () => {
     setExportingPdf(true);
@@ -96,30 +150,6 @@ export default function ExpenseManagementPage() {
   useEffect(() => {
     loadExpenses();
   }, [loadExpenses]);
-
-  const handleReverse = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!revTarget) return;
-    if (revReason.trim().length < 5) {
-      toast.error("Reason required", "Enter at least 5 characters explaining the reversal.");
-      return;
-    }
-    setReversing(true);
-    try {
-      await apiFetch(`/expenses/${revTarget.id}/reverse`, {
-        method: "POST",
-        body: JSON.stringify({ reason: revReason.trim() }),
-      });
-      toast.success("Expense reversed", `Compensating reversal posted for ${revTarget.reference_code}.`);
-      setRevTarget(null);
-      setRevReason("");
-      loadExpenses();
-    } catch (err) {
-      toast.error("Reversal failed", err instanceof Error ? err.message : undefined);
-    } finally {
-      setReversing(false);
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -276,15 +306,14 @@ export default function ExpenseManagementPage() {
                         {exp.created_by_name}
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
-                        {exp.status === "POSTED" && (
-                          <button
-                            onClick={() => setRevTarget(exp)}
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            Reverse
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => openEdit(exp)}
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#b8892d] hover:bg-amber-50"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -326,47 +355,98 @@ export default function ExpenseManagementPage() {
         expenseCategory={receiptTarget?.display_category}
       />
 
-      {/* Reversal Modal */}
+      {/* Edit Expense Modal */}
       <Modal
-        open={Boolean(revTarget)}
-        onClose={() => {
-          setRevTarget(null);
-          setRevReason("");
-        }}
-        title="Reverse Expense Transaction"
-        description={
-          revTarget
-            ? `Posts an audited credit reversal for ${revTarget.reference_code} (${formatPKR(
-                revTarget.amount,
-                true
-              )}). Original history is preserved.`
-            : undefined
-        }
+        open={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        title={editTarget ? `Edit Expense — ${editTarget.reference_code}` : "Edit Expense"}
       >
-        <form onSubmit={handleReverse} className="space-y-4">
+        <form onSubmit={handleEditExpense} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <FieldLabel required>Category</FieldLabel>
+              <Select
+                value={editCategory}
+                onChange={(e) => {
+                  setEditCategory(e.target.value as ExpenseCategory);
+                  if (e.target.value !== "OTHER") setEditOtherCat("");
+                }}
+              >
+                {EXPENSE_CATEGORIES.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <FieldLabel required>Payment Method</FieldLabel>
+              <Select
+                value={editMethod}
+                onChange={(e) => setEditMethod(e.target.value as PaymentMethod)}
+              >
+                {PAYMENT_METHODS.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+          {editCategory === "OTHER" && (
+            <div>
+              <FieldLabel required>Other Category Name</FieldLabel>
+              <Input
+                value={editOtherCat}
+                onChange={(e) => setEditOtherCat(e.target.value)}
+                required
+              />
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <FieldLabel required>Amount</FieldLabel>
+              <Input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={editAmount}
+                onChange={(e) => setEditAmount(e.target.value)}
+                className="tabular-nums font-medium"
+                required
+              />
+            </div>
+            <div>
+              <FieldLabel required>Expense Date</FieldLabel>
+              <Input
+                type="date"
+                value={editDate}
+                onChange={(e) => setEditDate(e.target.value)}
+                required
+              />
+            </div>
+          </div>
           <div>
-            <FieldLabel required>Reason for Reversal</FieldLabel>
-            <Textarea
-              rows={3}
-              value={revReason}
-              onChange={(e) => setRevReason(e.target.value)}
-              placeholder="Explain why this expense entry is being reversed..."
-              required
+            <FieldLabel hint="Optional">Paid To / Vendor Name</FieldLabel>
+            <Input
+              value={editVendor}
+              onChange={(e) => setEditVendor(e.target.value)}
             />
           </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setRevTarget(null);
-                setRevReason("");
-              }}
-            >
+          <div>
+            <FieldLabel hint="Optional">Description</FieldLabel>
+            <Textarea
+              rows={2}
+              value={editDesc}
+              onChange={(e) => setEditDesc(e.target.value)}
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>
               Cancel
             </Button>
-            <Button type="submit" variant="danger" loading={reversing}>
-              Confirm Reversal
+            <Button type="submit" loading={editSaving}>
+              Save Changes
             </Button>
           </div>
         </form>

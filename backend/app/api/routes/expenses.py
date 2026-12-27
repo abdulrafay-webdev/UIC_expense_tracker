@@ -403,6 +403,63 @@ def get_expense_detail(
     return _build_expense_response(session, exp)
 
 
+@router.patch("/{expense_id}", response_model=ExpenseResponse)
+def update_expense(
+    expense_id: str,
+    payload: ExpenseCreateRequest,
+    request: Request,
+    admin: User = Depends(require_super_admin),
+    session: Session = Depends(get_session),
+) -> ExpenseResponse:
+    exp = session.get(ExpenseTransaction, expense_id)
+    if not exp:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense transaction not found.")
+
+    disp_cat = _display_category(payload.category.value, payload.other_category_name)
+    exp.category = payload.category.value
+    exp.other_category_name = payload.other_category_name
+    exp.amount = payload.amount
+    exp.payment_method = payload.payment_method.value
+    exp.expense_date = payload.expense_date
+    exp.description = payload.description.strip() if payload.description else None
+    exp.vendor_name = payload.vendor_name.strip() if payload.vendor_name else None
+    session.add(exp)
+
+    ledger = session.exec(
+        select(LedgerEntry).where(
+            LedgerEntry.expense_transaction_id == exp.id,
+            LedgerEntry.entry_type == LedgerEntryType.EXPENSE.value,
+        )
+    ).first()
+    if ledger:
+        ledger.amount = payload.amount
+        ledger.account = payload.payment_method.value
+        ledger.effective_date = payload.expense_date
+        ledger.category = disp_cat
+        ledger.counterparty = exp.vendor_name or disp_cat
+        ledger.description = exp.description or f"{disp_cat} expense"
+        session.add(ledger)
+
+    log_audit(
+        session,
+        action="EXPENSE_UPDATED",
+        user=admin,
+        resource_type="expense_transaction",
+        resource_id=exp.id,
+        related_reference_code=exp.reference_code,
+        details={
+            "category": disp_cat,
+            "amount": format_money(payload.amount),
+            "payment_method": payload.payment_method.value,
+            "expense_date": payload.expense_date.isoformat(),
+        },
+        ip_address=get_client_ip(request),
+    )
+    session.commit()
+    session.refresh(exp)
+    return _build_expense_response(session, exp)
+
+
 @router.post("/{expense_id}/reverse", response_model=ExpenseResponse)
 def reverse_expense(
     expense_id: str,

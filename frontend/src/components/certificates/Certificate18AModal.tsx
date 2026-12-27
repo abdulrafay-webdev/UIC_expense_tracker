@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Award, Download } from "lucide-react";
 import { apiFetch, getApiBaseUrl } from "@/lib/api";
-import { formatDate, formatPKR } from "@/lib/format";
+import { formatDate, formatPKR, todayISO } from "@/lib/format";
 import type { IncomeRecord } from "@/lib/types";
 import {
   Button,
@@ -64,6 +64,7 @@ export function Certificate18AModal({
   const [paymentType, setPaymentType] = useState("CASH");
   const [donationPurpose, setDonationPurpose] = useState("ZAKAT");
   const [authorizedName, setAuthorizedName] = useState("");
+  const [issueDate, setIssueDate] = useState(todayISO());
   const [generating, setGenerating] = useState(false);
 
   useEffect(() => {
@@ -77,6 +78,7 @@ export function Certificate18AModal({
     setEndDate("");
     setPaymentType("CASH");
     setDonationPurpose("ZAKAT");
+    setIssueDate(todayISO());
 
     apiFetch<IncomeRecord[]>(`/admin/persons/${person.id}/history`)
       .then((list) => {
@@ -116,6 +118,7 @@ export function Certificate18AModal({
           payment_type: paymentType,
           donation_purpose: donationPurpose,
           authorized_name: authorizedName.trim() || null,
+          issue_date: issueDate || null,
           donor_email: donorEmail.trim() || null,
           donor_address: donorAddress.trim() || null,
           donor_postal_code: donorPostalCode.trim() || null,
@@ -288,13 +291,24 @@ export function Certificate18AModal({
           </div>
         </div>
 
-        <div>
-          <FieldLabel hint="Optional">Authorized Signatory Name</FieldLabel>
-          <Input
-            value={authorizedName}
-            onChange={(e) => setAuthorizedName(e.target.value)}
-            placeholder="Name printed on the certificate signature line"
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <FieldLabel hint="Optional">Authorized Signatory Name</FieldLabel>
+            <Input
+              value={authorizedName}
+              onChange={(e) => setAuthorizedName(e.target.value)}
+              placeholder="Name printed on the certificate signature line"
+            />
+          </div>
+          <div>
+            <FieldLabel required>Date of Issue</FieldLabel>
+            <Input
+              type="date"
+              value={issueDate}
+              onChange={(e) => setIssueDate(e.target.value)}
+              required
+            />
+          </div>
         </div>
 
         <div className="flex justify-end gap-2 pt-2">

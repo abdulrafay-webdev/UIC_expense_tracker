@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Search, RotateCcw, TrendingUp, FileText } from "lucide-react";
+import { Plus, Search, Pencil, TrendingUp, FileText } from "lucide-react";
 import { apiFetch, downloadReportFile } from "@/lib/api";
 import {
   PAYMENT_METHODS,
@@ -78,10 +78,56 @@ export default function IncomeManagementPage() {
     }
   };
 
-  // Reversal Modal
-  const [revTarget, setRevTarget] = useState<IncomeRecord | null>(null);
-  const [revReason, setRevReason] = useState("");
-  const [reversing, setReversing] = useState(false);
+  // Edit Modal
+  const [editTarget, setEditTarget] = useState<IncomeRecord | null>(null);
+  const [editAmount, setEditAmount] = useState("");
+  const [editMethod, setEditMethod] = useState<PaymentMethod>("CASH");
+  const [editDate, setEditDate] = useState("");
+  const [editOnAccountOf, setEditOnAccountOf] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editExtRef, setEditExtRef] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+
+  const openEdit = (r: IncomeRecord) => {
+    setEditTarget(r);
+    setEditAmount(r.amount);
+    setEditMethod(r.payment_method);
+    setEditDate(r.transaction_date);
+    setEditOnAccountOf(r.on_account_of || "");
+    setEditDesc(r.description || "");
+    setEditExtRef(r.external_reference || "");
+  };
+
+  const handleEditIncome = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    const amt = Number(editAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      toast.error("Invalid amount", "Please enter an amount greater than zero.");
+      return;
+    }
+    setEditSaving(true);
+    try {
+      await apiFetch(`/admin/income/${editTarget.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          amount: amt.toFixed(2),
+          payment_method: editMethod,
+          transaction_date: editDate,
+          on_account_of: editOnAccountOf.trim() || null,
+          description: editDesc.trim() || null,
+          external_reference: editExtRef.trim() || null,
+        }),
+      });
+      toast.success("Income updated", `Updated ${editTarget.reference_code}.`);
+      setEditTarget(null);
+      loadIncome();
+    } catch (err) {
+      toast.error("Update failed", err instanceof Error ? err.message : undefined);
+    } finally {
+      setEditSaving(false);
+    }
+  };
 
   const loadIncome = useCallback(async () => {
     setLoading(true);
@@ -166,30 +212,6 @@ export default function IncomeManagementPage() {
       toast.error("Failed to record income", err instanceof Error ? err.message : undefined);
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleReverse = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!revTarget) return;
-    if (revReason.trim().length < 5) {
-      toast.error("Reason required", "Enter at least 5 characters explaining the reversal.");
-      return;
-    }
-    setReversing(true);
-    try {
-      await apiFetch(`/admin/income/${revTarget.id}/reverse`, {
-        method: "POST",
-        body: JSON.stringify({ reason: revReason.trim() }),
-      });
-      toast.success("Income reversed", `Compensating reversal posted for ${revTarget.reference_code}.`);
-      setRevTarget(null);
-      setRevReason("");
-      loadIncome();
-    } catch (err) {
-      toast.error("Reversal failed", err instanceof Error ? err.message : undefined);
-    } finally {
-      setReversing(false);
     }
   };
 
@@ -364,16 +386,15 @@ export default function IncomeManagementPage() {
                           >
                             Profile
                           </Link>
-                          {r.status === "POSTED" && (
-                            <button
-                              onClick={() => setRevTarget(r)}
-                              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
-                              title="Reverse transaction"
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              Reverse
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => openEdit(r)}
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#b8892d] hover:bg-amber-50"
+                            title="Edit income"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Edit
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -577,47 +598,81 @@ export default function IncomeManagementPage() {
         )}
       </Modal>
 
-      {/* Reversal Modal */}
+      {/* Edit Income Modal */}
       <Modal
-        open={Boolean(revTarget)}
-        onClose={() => {
-          setRevTarget(null);
-          setRevReason("");
-        }}
-        title="Reverse Income Transaction"
-        description={
-          revTarget
-            ? `Creates an audited reversal for ${revTarget.reference_code} (${formatPKR(
-                revTarget.amount,
-                true
-              )}). Original history is preserved.`
-            : undefined
-        }
+        open={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        title={editTarget ? `Edit Income — ${editTarget.reference_code}` : "Edit Income"}
+        description={editTarget ? `Contributor: ${editTarget.person_name}` : undefined}
       >
-        <form onSubmit={handleReverse} className="space-y-4">
+        <form onSubmit={handleEditIncome} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <FieldLabel required>Amount</FieldLabel>
+              <Input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={editAmount}
+                onChange={(e) => setEditAmount(e.target.value)}
+                className="tabular-nums font-medium"
+                required
+              />
+            </div>
+            <div>
+              <FieldLabel required>Payment Method</FieldLabel>
+              <Select
+                value={editMethod}
+                onChange={(e) => setEditMethod(e.target.value as PaymentMethod)}
+              >
+                {PAYMENT_METHODS.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <FieldLabel required>Date</FieldLabel>
+              <Input
+                type="date"
+                value={editDate}
+                onChange={(e) => setEditDate(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <FieldLabel hint="Optional">Reference / Bank Tx ID</FieldLabel>
+              <Input
+                value={editExtRef}
+                onChange={(e) => setEditExtRef(e.target.value)}
+              />
+            </div>
+          </div>
           <div>
-            <FieldLabel required>Reason for Reversal</FieldLabel>
-            <Textarea
-              rows={3}
-              value={revReason}
-              onChange={(e) => setRevReason(e.target.value)}
-              placeholder="State why this transaction is being reversed..."
-              required
+            <FieldLabel hint="Optional">On Account Of</FieldLabel>
+            <Input
+              value={editOnAccountOf}
+              onChange={(e) => setEditOnAccountOf(e.target.value)}
+              maxLength={160}
             />
           </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setRevTarget(null);
-                setRevReason("");
-              }}
-            >
+          <div>
+            <FieldLabel hint="Optional">Description</FieldLabel>
+            <Textarea
+              rows={2}
+              value={editDesc}
+              onChange={(e) => setEditDesc(e.target.value)}
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>
               Cancel
             </Button>
-            <Button type="submit" variant="danger" loading={reversing}>
-              Confirm Reversal
+            <Button type="submit" loading={editSaving}>
+              Save Changes
             </Button>
           </div>
         </form>

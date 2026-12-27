@@ -561,6 +561,58 @@ def get_income_detail(
     return _build_income_response(session, inc)
 
 
+@income_router.patch("/{income_id}", response_model=IncomeResponse)
+def update_income(
+    income_id: str,
+    payload: AdditionalContributionRequest,
+    request: Request,
+    admin: User = Depends(require_super_admin),
+    session: Session = Depends(get_session),
+) -> IncomeResponse:
+    inc = session.get(IncomeTransaction, income_id)
+    if not inc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Income transaction not found.")
+
+    inc.amount = payload.amount
+    inc.payment_method = payload.payment_method.value
+    inc.transaction_date = payload.transaction_date
+    inc.on_account_of = payload.on_account_of.strip() if payload.on_account_of else None
+    inc.description = payload.description.strip() if payload.description else None
+    inc.external_reference = payload.external_reference.strip() if payload.external_reference else None
+    session.add(inc)
+
+    ledger = session.exec(
+        select(LedgerEntry).where(
+            LedgerEntry.income_transaction_id == inc.id,
+            LedgerEntry.entry_type == LedgerEntryType.INCOME.value,
+        )
+    ).first()
+    if ledger:
+        ledger.amount = payload.amount
+        ledger.account = payload.payment_method.value
+        ledger.effective_date = payload.transaction_date
+        ledger.description = inc.description or ledger.description
+        session.add(ledger)
+
+    log_audit(
+        session,
+        action="INCOME_UPDATED",
+        user=admin,
+        resource_type="income_transaction",
+        resource_id=inc.id,
+        related_reference_code=inc.reference_code,
+        details={
+            "amount": format_money(payload.amount),
+            "payment_method": payload.payment_method.value,
+            "transaction_date": payload.transaction_date.isoformat(),
+        },
+        ip_address=get_client_ip(request),
+    )
+    session.commit()
+    session.refresh(inc)
+    return _build_income_response(session, inc)
+
+
 @income_router.post(
     "/{income_id}/contributions",
     response_model=IncomeResponse,

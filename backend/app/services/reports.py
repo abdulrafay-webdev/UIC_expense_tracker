@@ -15,6 +15,7 @@ from app.models.entities import (
     IncomeTransaction,
     LedgerEntry,
     LedgerEntryType,
+    LoanLiability,
     PaymentMethod,
     TransactionStatus,
 )
@@ -257,6 +258,16 @@ def compute_dashboard_summary(
 
     period_remaining = period_inc["total_income"] - period_exp["total_expenses"]
 
+    all_loans = session.exec(select(LoanLiability)).all()
+    remaining_loans = ZERO
+    remaining_liabilities = ZERO
+    for l in all_loans:
+        rem = max(ZERO, to_money(l.amount) - to_money(l.paid_amount))
+        if l.entry_type == "LIABILITY":
+            remaining_liabilities += rem
+        else:
+            remaining_loans += rem
+
     return {
         "period": {
             "start_date": start_date.isoformat(),
@@ -268,6 +279,8 @@ def compute_dashboard_summary(
         "opening_cash_balance": format_money(all_time["opening_cash"]),
         "opening_bank_balance": format_money(all_time["opening_bank"]),
         "total_opening_balance": format_money(all_time["total_opening_balance"]),
+        "remaining_loans": format_money(remaining_loans),
+        "remaining_liabilities": format_money(remaining_liabilities),
         "current_cash_balance": format_money(all_time["cash_balance"]),
         "current_bank_balance": format_money(all_time["bank_balance"]),
         "total_available_balance": format_money(all_time["total_available_balance"]),

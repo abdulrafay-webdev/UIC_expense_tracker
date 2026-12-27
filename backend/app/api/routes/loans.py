@@ -173,6 +173,62 @@ def create_loan(
     return _serialize_loan(loan, admin.full_name)
 
 
+@router.patch("/{loan_id}")
+def update_loan(
+    loan_id: str,
+    payload: LoanCreateRequest,
+    request: Request,
+    admin: User = Depends(require_super_admin),
+    session: Session = Depends(get_session),
+) -> dict:
+    loan = session.get(LoanLiability, loan_id)
+    if not loan:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Record not found.")
+
+    if to_money(payload.amount) < to_money(loan.paid_amount):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Amount cannot be less than already paid amount ({format_money(loan.paid_amount)}).",
+        )
+
+    loan.entry_type = payload.entry_type
+    loan.lender_name = payload.lender_name.strip()
+    loan.lender_phone = payload.lender_phone.strip() if payload.lender_phone else None
+    loan.amount = payload.amount
+    loan.payment_method = payload.payment_method.value
+    loan.taken_date = payload.taken_date
+    loan.due_date = payload.due_date
+    loan.description = payload.description.strip() if payload.description else None
+
+    if to_money(loan.paid_amount) >= to_money(loan.amount):
+        loan.status = LoanStatus.PAID.value
+    elif to_money(loan.paid_amount) > ZERO:
+        loan.status = LoanStatus.PARTIAL.value
+    else:
+        loan.status = LoanStatus.ACTIVE.value
+    loan.updated_at = utc_now()
+    session.add(loan)
+
+    log_audit(
+        session,
+        action="LOAN_UPDATED",
+        user=admin,
+        resource_type="loan_liability",
+        resource_id=loan.id,
+        related_reference_code=loan.reference_code,
+        details={
+            "entry_type": loan.entry_type,
+            "lender_name": loan.lender_name,
+            "amount": format_money(loan.amount),
+            "status": loan.status,
+        },
+        ip_address=get_client_ip(request),
+    )
+    session.commit()
+    session.refresh(loan)
+    return _serialize_loan(loan, admin.full_name)
+
+
 @router.get("/{loan_id}/repayments")
 def list_loan_repayments(
     loan_id: str,
@@ -261,6 +317,62 @@ def add_loan_repayment(
             "lender_name": loan.lender_name,
             "amount": format_money(payload.amount),
             "new_status": loan.status,
+        },
+        ip_address=get_client_ip(request),
+    )
+    session.commit()
+    session.refresh(loan)
+    return _serialize_loan(loan, admin.full_name)
+
+
+@router.patch("/{loan_id}")
+def update_loan(
+    loan_id: str,
+    payload: LoanCreateRequest,
+    request: Request,
+    admin: User = Depends(require_super_admin),
+    session: Session = Depends(get_session),
+) -> dict:
+    loan = session.get(LoanLiability, loan_id)
+    if not loan:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Record not found.")
+
+    if to_money(payload.amount) < to_money(loan.paid_amount):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Amount cannot be less than already paid amount ({format_money(loan.paid_amount)}).",
+        )
+
+    loan.entry_type = payload.entry_type
+    loan.lender_name = payload.lender_name.strip()
+    loan.lender_phone = payload.lender_phone.strip() if payload.lender_phone else None
+    loan.amount = payload.amount
+    loan.payment_method = payload.payment_method.value
+    loan.taken_date = payload.taken_date
+    loan.due_date = payload.due_date
+    loan.description = payload.description.strip() if payload.description else None
+
+    if to_money(loan.paid_amount) >= to_money(loan.amount):
+        loan.status = LoanStatus.PAID.value
+    elif to_money(loan.paid_amount) > ZERO:
+        loan.status = LoanStatus.PARTIAL.value
+    else:
+        loan.status = LoanStatus.ACTIVE.value
+    loan.updated_at = utc_now()
+    session.add(loan)
+
+    log_audit(
+        session,
+        action="LOAN_UPDATED",
+        user=admin,
+        resource_type="loan_liability",
+        resource_id=loan.id,
+        related_reference_code=loan.reference_code,
+        details={
+            "entry_type": loan.entry_type,
+            "lender_name": loan.lender_name,
+            "amount": format_money(loan.amount),
+            "status": loan.status,
         },
         ip_address=get_client_ip(request),
     )

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Plus, Search, HandCoins, Scale, History, Banknote } from "lucide-react";
+import { Plus, Search, HandCoins, Scale, History, Banknote, Pencil } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import {
   PAYMENT_METHODS,
@@ -63,6 +63,61 @@ export function LoansLiabilitiesView({ mode }: { mode: "LOAN" | "LIABILITY" }) {
   const [repDate, setRepDate] = useState(todayISO());
   const [repNotes, setRepNotes] = useState("");
   const [repSaving, setRepSaving] = useState(false);
+
+  // Edit Modal
+  const [editTarget, setEditTarget] = useState<LoanLiability | null>(null);
+  const [editLender, setEditLender] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+  const [editMethod, setEditMethod] = useState<PaymentMethod>("CASH");
+  const [editTakenDate, setEditTakenDate] = useState("");
+  const [editDueDate, setEditDueDate] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+
+  const openEdit = (l: LoanLiability) => {
+    setEditTarget(l);
+    setEditLender(l.lender_name);
+    setEditPhone(l.lender_phone || "");
+    setEditAmount(l.amount);
+    setEditMethod(l.payment_method);
+    setEditTakenDate(l.taken_date);
+    setEditDueDate(l.due_date || "");
+    setEditDesc(l.description || "");
+  };
+
+  const handleEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    const amt = Number(editAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      toast.error("Invalid amount", "Enter a valid amount greater than zero.");
+      return;
+    }
+    setEditSaving(true);
+    try {
+      await apiFetch(`/admin/loans/${editTarget.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          entry_type: mode,
+          lender_name: editLender.trim(),
+          lender_phone: editPhone.trim() || null,
+          amount: amt.toFixed(2),
+          payment_method: editMethod,
+          taken_date: editTakenDate,
+          due_date: editDueDate || null,
+          description: editDesc.trim() || null,
+        }),
+      });
+      toast.success(`${singular} updated`, `Updated ${editTarget.reference_code}.`);
+      setEditTarget(null);
+      loadItems();
+    } catch (err) {
+      toast.error("Update failed", err instanceof Error ? err.message : undefined);
+    } finally {
+      setEditSaving(false);
+    }
+  };
 
   // Repayment History Modal
   const [histTarget, setHistTarget] = useState<LoanLiability | null>(null);
@@ -333,6 +388,14 @@ export function LoansLiabilitiesView({ mode }: { mode: "LOAN" | "LIABILITY" }) {
                           </button>
                         )}
                         <button
+                          onClick={() => openEdit(l)}
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#b8892d] hover:bg-amber-50"
+                          title="Edit record"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </button>
+                        <button
                           onClick={() => openHistory(l)}
                           className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100"
                           title="View payment history"
@@ -511,6 +574,95 @@ export function LoansLiabilitiesView({ mode }: { mode: "LOAN" | "LIABILITY" }) {
             </Button>
             <Button type="submit" loading={repSaving}>
               Save Payment
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Edit Modal */}
+      <Modal
+        open={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        title={editTarget ? `Edit ${singular} — ${editTarget.reference_code}` : `Edit ${singular}`}
+      >
+        <form onSubmit={handleEdit} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <FieldLabel required>{isLiability ? "Creditor / Party Name" : "Lender Name"}</FieldLabel>
+              <Input
+                value={editLender}
+                onChange={(e) => setEditLender(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <FieldLabel hint="Optional">Phone Number</FieldLabel>
+              <Input
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <FieldLabel required>Amount (R)</FieldLabel>
+              <Input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={editAmount}
+                onChange={(e) => setEditAmount(e.target.value)}
+                className="tabular-nums font-medium"
+                required
+              />
+            </div>
+            <div>
+              <FieldLabel required>Payment Method</FieldLabel>
+              <Select
+                value={editMethod}
+                onChange={(e) => setEditMethod(e.target.value as PaymentMethod)}
+              >
+                {PAYMENT_METHODS.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <FieldLabel required>Date</FieldLabel>
+              <Input
+                type="date"
+                value={editTakenDate}
+                onChange={(e) => setEditTakenDate(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <FieldLabel hint="Optional">Due Date</FieldLabel>
+              <Input
+                type="date"
+                value={editDueDate}
+                onChange={(e) => setEditDueDate(e.target.value)}
+              />
+            </div>
+          </div>
+          <div>
+            <FieldLabel hint="Optional">Description / Purpose</FieldLabel>
+            <Textarea
+              rows={2}
+              value={editDesc}
+              onChange={(e) => setEditDesc(e.target.value)}
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={editSaving}>
+              Save Changes
             </Button>
           </div>
         </form>

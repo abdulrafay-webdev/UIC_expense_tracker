@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Landmark,
+  HandCoins,
+  Scale,
   Banknote,
   Building2,
   Wallet,
@@ -227,18 +229,18 @@ export default function AdminDashboardPage() {
             />
 
             <SummaryCard
-              title="Opening Cash Balance"
-              value={formatPKR(summary.opening_cash_balance, true)}
-              sub="Initial cash (excluded from income)"
-              icon={<Landmark className="h-5 w-5 text-[#b8892d]" />}
+              title="Remaining Loans"
+              value={formatPKR(summary.remaining_loans, true)}
+              sub="Total unpaid loan balance"
+              icon={<HandCoins className="h-5 w-5 text-[#b8892d]" />}
               accent="gold"
             />
 
             <SummaryCard
-              title="Opening Bank Balance"
-              value={formatPKR(summary.opening_bank_balance, true)}
-              sub="Initial bank (excluded from income)"
-              icon={<Landmark className="h-5 w-5 text-[#b8892d]" />}
+              title="Remaining Liabilities"
+              value={formatPKR(summary.remaining_liabilities, true)}
+              sub="Total unpaid liability balance"
+              icon={<Scale className="h-5 w-5 text-[#b8892d]" />}
               accent="gold"
             />
 

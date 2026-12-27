@@ -41,6 +41,7 @@ class GenerateCertificateRequest(BaseModel):
         pattern=r"^(RELIEF|FEEDING|FEES_FOR_ORPHANS|FOOD_HAMPERS|ZAKAT|LILLAH|SADAQA|OTHER)$",
     )
     authorized_name: Optional[str] = Field(default=None, max_length=120)
+    issue_date: Optional[date] = None
     # Optional donor profile updates (persisted on existing person record)
     donor_email: Optional[str] = Field(default=None, max_length=255)
     donor_address: Optional[str] = Field(default=None, max_length=500)
@@ -242,6 +243,7 @@ def generate_certificate(
     ref_codes = [t.reference_code for t in selected_txs]
     cert_ref = next_reference_code(session, "18A", date.today())
     issued_at = utc_now()
+    issue_date_val = payload.issue_date or date.today()
 
     issuance = CertificateIssuance(
         certificate_reference=cert_ref,
@@ -293,7 +295,7 @@ def generate_certificate(
         amount=total_amount,
         payment_type=payload.payment_type,
         donation_purpose=payload.donation_purpose,
-        issue_date_label=date.today().isoformat(),
+        issue_date_label=issue_date_val.isoformat(),
         authorized_name=(payload.authorized_name or admin.full_name).strip(),
     )
 
