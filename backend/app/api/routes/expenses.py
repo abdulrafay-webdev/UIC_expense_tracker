@@ -149,7 +149,11 @@ def create_expense(
                 )
             receipt_rows.append(rec)
 
-    ref_code = next_reference_code(session, "EXP", payload.expense_date)
+    ref_code = (
+        payload.reference_code.strip()
+        if payload.reference_code and payload.reference_code.strip()
+        else next_reference_code(session, "EXP", payload.expense_date)
+    )
     disp_cat = _display_category(payload.category.value, payload.other_category_name)
 
     exp = ExpenseTransaction(
@@ -416,6 +420,8 @@ def update_expense(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense transaction not found.")
 
     disp_cat = _display_category(payload.category.value, payload.other_category_name)
+    if payload.reference_code and payload.reference_code.strip():
+        exp.reference_code = payload.reference_code.strip()
     exp.category = payload.category.value
     exp.other_category_name = payload.other_category_name
     exp.amount = payload.amount
@@ -432,6 +438,7 @@ def update_expense(
         )
     ).first()
     if ledger:
+        ledger.reference_code = exp.reference_code
         ledger.amount = payload.amount
         ledger.account = payload.payment_method.value
         ledger.effective_date = payload.expense_date

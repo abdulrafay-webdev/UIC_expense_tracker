@@ -29,6 +29,7 @@ router = APIRouter(prefix="/admin/loans", tags=["Loans & Liabilities"])
 
 class LoanCreateRequest(BaseModel):
     entry_type: str = Field(default="LOAN", pattern=r"^(LOAN|LIABILITY)$")
+    reference_code: Optional[str] = Field(default=None, max_length=40)
     lender_name: str = Field(..., min_length=2, max_length=160)
     lender_phone: Optional[str] = Field(default=None, max_length=40)
     amount: Decimal = Field(..., gt=0, decimal_places=2)
@@ -134,7 +135,11 @@ def create_loan(
     session: Session = Depends(get_session),
 ) -> dict:
     prefix = "LIB" if payload.entry_type == "LIABILITY" else "LON"
-    ref_code = next_reference_code(session, prefix, payload.taken_date)
+    ref_code = (
+        payload.reference_code.strip()
+        if payload.reference_code and payload.reference_code.strip()
+        else next_reference_code(session, prefix, payload.taken_date)
+    )
     loan = LoanLiability(
         reference_code=ref_code,
         entry_type=payload.entry_type,
@@ -191,6 +196,8 @@ def update_loan(
             detail=f"Amount cannot be less than already paid amount ({format_money(loan.paid_amount)}).",
         )
 
+    if payload.reference_code and payload.reference_code.strip():
+        loan.reference_code = payload.reference_code.strip()
     loan.entry_type = payload.entry_type
     loan.lender_name = payload.lender_name.strip()
     loan.lender_phone = payload.lender_phone.strip() if payload.lender_phone else None
@@ -343,6 +350,8 @@ def update_loan(
             detail=f"Amount cannot be less than already paid amount ({format_money(loan.paid_amount)}).",
         )
 
+    if payload.reference_code and payload.reference_code.strip():
+        loan.reference_code = payload.reference_code.strip()
     loan.entry_type = payload.entry_type
     loan.lender_name = payload.lender_name.strip()
     loan.lender_phone = payload.lender_phone.strip() if payload.lender_phone else None

@@ -35,6 +35,7 @@ export function ExpenseEntryForm({
   const [amount, setAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
   const [expenseDate, setExpenseDate] = useState(todayISO());
+  const [referenceCode, setReferenceCode] = useState("");
   const [description, setDescription] = useState("");
   const [vendorName, setVendorName] = useState("");
   const [receipt, setReceipt] = useState<ReceiptUploadResult | null>(null);
@@ -51,6 +52,7 @@ export function ExpenseEntryForm({
     setAmount("");
     setPaymentMethod("CASH");
     setExpenseDate(todayISO());
+    setReferenceCode("");
     setDescription("");
     setVendorName("");
     setReceipt(null);
@@ -82,6 +84,7 @@ export function ExpenseEntryForm({
           amount: parsedAmount.toFixed(2),
           payment_method: paymentMethod,
           expense_date: expenseDate,
+          reference_code: referenceCode.trim() || null,
           description: description.trim() || null,
           vendor_name: vendorName.trim() || null,
           receipt_ids: receipt ? [receipt.id] : [],
@@ -214,16 +217,30 @@ export function ExpenseEntryForm({
         </div>
       </div>
 
-      <div>
-        <FieldLabel htmlFor="exp-vendor" hint="Optional">
-          Paid To / Vendor Name
-        </FieldLabel>
-        <Input
-          id="exp-vendor"
-          value={vendorName}
-          onChange={(e) => setVendorName(e.target.value)}
-          placeholder="e.g., PSO Fuel Station, Bismillah Caterers"
-        />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <FieldLabel htmlFor="exp-vendor" hint="Optional">
+            Paid To / Vendor Name
+          </FieldLabel>
+          <Input
+            id="exp-vendor"
+            value={vendorName}
+            onChange={(e) => setVendorName(e.target.value)}
+            placeholder="e.g., PSO Fuel Station, Bismillah Caterers"
+          />
+        </div>
+        <div>
+          <FieldLabel htmlFor="exp-ref" hint="Optional (auto-generated if blank)">
+            Invoice / Ref Number
+          </FieldLabel>
+          <Input
+            id="exp-ref"
+            value={referenceCode}
+            onChange={(e) => setReferenceCode(e.target.value)}
+            placeholder="e.g., BILL-102"
+            maxLength={40}
+          />
+        </div>
       </div>
 
       <div>

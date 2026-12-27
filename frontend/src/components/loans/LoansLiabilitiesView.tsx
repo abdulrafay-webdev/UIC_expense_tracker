@@ -53,6 +53,7 @@ export function LoansLiabilitiesView({ mode }: { mode: "LOAN" | "LIABILITY" }) {
   const [method, setMethod] = useState<PaymentMethod>("CASH");
   const [takenDate, setTakenDate] = useState(todayISO());
   const [dueDate, setDueDate] = useState("");
+  const [refCode, setRefCode] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -72,6 +73,7 @@ export function LoansLiabilitiesView({ mode }: { mode: "LOAN" | "LIABILITY" }) {
   const [editMethod, setEditMethod] = useState<PaymentMethod>("CASH");
   const [editTakenDate, setEditTakenDate] = useState("");
   const [editDueDate, setEditDueDate] = useState("");
+  const [editRefCode, setEditRefCode] = useState("");
   const [editDesc, setEditDesc] = useState("");
   const [editSaving, setEditSaving] = useState(false);
 
@@ -83,6 +85,7 @@ export function LoansLiabilitiesView({ mode }: { mode: "LOAN" | "LIABILITY" }) {
     setEditMethod(l.payment_method);
     setEditTakenDate(l.taken_date);
     setEditDueDate(l.due_date || "");
+    setEditRefCode(l.reference_code);
     setEditDesc(l.description || "");
   };
 
@@ -106,6 +109,7 @@ export function LoansLiabilitiesView({ mode }: { mode: "LOAN" | "LIABILITY" }) {
           payment_method: editMethod,
           taken_date: editTakenDate,
           due_date: editDueDate || null,
+          reference_code: editRefCode.trim() || null,
           description: editDesc.trim() || null,
         }),
       });
@@ -163,6 +167,7 @@ export function LoansLiabilitiesView({ mode }: { mode: "LOAN" | "LIABILITY" }) {
           payment_method: method,
           taken_date: takenDate,
           due_date: dueDate || null,
+          reference_code: refCode.trim() || null,
           description: description.trim() || null,
         }),
       });
@@ -172,6 +177,7 @@ export function LoansLiabilitiesView({ mode }: { mode: "LOAN" | "LIABILITY" }) {
       setLenderPhone("");
       setAmount("");
       setDueDate("");
+      setRefCode("");
       setDescription("");
       loadItems();
     } catch (err) {
@@ -491,6 +497,24 @@ export function LoansLiabilitiesView({ mode }: { mode: "LOAN" | "LIABILITY" }) {
           </div>
 
           <div>
+            <FieldLabel hint="Optional (auto-generated if blank)">Invoice / Ref Number</FieldLabel>
+            <Input
+              value={refCode}
+              onChange={(e) => setRefCode(e.target.value)}
+              placeholder="e.g., LON-101"
+              maxLength={40}
+            />
+          </div>
+
+          <div>
+            <FieldLabel hint="Optional">Invoice / Ref Number</FieldLabel>
+            <Input
+              value={editRefCode}
+              onChange={(e) => setEditRefCode(e.target.value)}
+              maxLength={40}
+            />
+          </div>
+          <div>
             <FieldLabel hint="Optional">Description / Purpose</FieldLabel>
             <Textarea
               rows={2}
@@ -648,6 +672,24 @@ export function LoansLiabilitiesView({ mode }: { mode: "LOAN" | "LIABILITY" }) {
                 onChange={(e) => setEditDueDate(e.target.value)}
               />
             </div>
+          </div>
+          <div>
+            <FieldLabel hint="Optional (auto-generated if blank)">Invoice / Ref Number</FieldLabel>
+            <Input
+              value={refCode}
+              onChange={(e) => setRefCode(e.target.value)}
+              placeholder="e.g., LON-101"
+              maxLength={40}
+            />
+          </div>
+
+          <div>
+            <FieldLabel hint="Optional">Invoice / Ref Number</FieldLabel>
+            <Input
+              value={editRefCode}
+              onChange={(e) => setEditRefCode(e.target.value)}
+              maxLength={40}
+            />
           </div>
           <div>
             <FieldLabel hint="Optional">Description / Purpose</FieldLabel>

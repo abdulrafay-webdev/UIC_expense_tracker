@@ -53,6 +53,7 @@ export default function IncomeManagementPage() {
   const [amount, setAmount] = useState("");
   const [payMethod, setPayMethod] = useState<PaymentMethod>("CASH");
   const [txDate, setTxDate] = useState(todayISO());
+  const [refCode, setRefCode] = useState("");
   const [onAccountOf, setOnAccountOf] = useState("");
   const [description, setDescription] = useState("");
   const [externalRef, setExternalRef] = useState("");
@@ -83,6 +84,7 @@ export default function IncomeManagementPage() {
   const [editAmount, setEditAmount] = useState("");
   const [editMethod, setEditMethod] = useState<PaymentMethod>("CASH");
   const [editDate, setEditDate] = useState("");
+  const [editRefCode, setEditRefCode] = useState("");
   const [editOnAccountOf, setEditOnAccountOf] = useState("");
   const [editDesc, setEditDesc] = useState("");
   const [editExtRef, setEditExtRef] = useState("");
@@ -93,6 +95,7 @@ export default function IncomeManagementPage() {
     setEditAmount(r.amount);
     setEditMethod(r.payment_method);
     setEditDate(r.transaction_date);
+    setEditRefCode(r.reference_code);
     setEditOnAccountOf(r.on_account_of || "");
     setEditDesc(r.description || "");
     setEditExtRef(r.external_reference || "");
@@ -114,6 +117,7 @@ export default function IncomeManagementPage() {
           amount: amt.toFixed(2),
           payment_method: editMethod,
           transaction_date: editDate,
+          reference_code: editRefCode.trim() || null,
           on_account_of: editOnAccountOf.trim() || null,
           description: editDesc.trim() || null,
           external_reference: editExtRef.trim() || null,
@@ -191,6 +195,7 @@ export default function IncomeManagementPage() {
           amount: amt.toFixed(2),
           payment_method: payMethod,
           transaction_date: txDate,
+          reference_code: refCode.trim() || null,
           on_account_of: onAccountOf.trim() || null,
           description: description.trim() || null,
           external_reference: externalRef.trim() || null,
@@ -202,6 +207,7 @@ export default function IncomeManagementPage() {
       setPersonName("");
       setPersonPhone("");
       setAmount("");
+      setRefCode("");
       setOnAccountOf("");
       setDescription("");
       setExternalRef("");
@@ -529,6 +535,24 @@ export default function IncomeManagementPage() {
           </div>
 
           <div>
+            <FieldLabel hint="Optional (auto-generated if blank)">Invoice / Ref Number</FieldLabel>
+            <Input
+              value={refCode}
+              onChange={(e) => setRefCode(e.target.value)}
+              placeholder="e.g., INV-1001"
+              maxLength={40}
+            />
+          </div>
+
+          <div>
+            <FieldLabel hint="Optional">Invoice / Ref Number</FieldLabel>
+            <Input
+              value={editRefCode}
+              onChange={(e) => setEditRefCode(e.target.value)}
+              maxLength={40}
+            />
+          </div>
+          <div>
             <FieldLabel hint="Optional">On Account Of</FieldLabel>
             <Input
               value={onAccountOf}
@@ -650,6 +674,24 @@ export default function IncomeManagementPage() {
                 onChange={(e) => setEditExtRef(e.target.value)}
               />
             </div>
+          </div>
+          <div>
+            <FieldLabel hint="Optional (auto-generated if blank)">Invoice / Ref Number</FieldLabel>
+            <Input
+              value={refCode}
+              onChange={(e) => setRefCode(e.target.value)}
+              placeholder="e.g., INV-1001"
+              maxLength={40}
+            />
+          </div>
+
+          <div>
+            <FieldLabel hint="Optional">Invoice / Ref Number</FieldLabel>
+            <Input
+              value={editRefCode}
+              onChange={(e) => setEditRefCode(e.target.value)}
+              maxLength={40}
+            />
           </div>
           <div>
             <FieldLabel hint="Optional">On Account Of</FieldLabel>

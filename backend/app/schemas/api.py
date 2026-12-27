@@ -167,6 +167,7 @@ class IncomeCreateRequest(BaseModel):
     amount: Decimal = Field(..., gt=0, decimal_places=2)
     payment_method: PaymentMethod
     transaction_date: date
+    reference_code: Optional[str] = Field(default=None, max_length=40)
     on_account_of: Optional[str] = Field(default=None, max_length=160)
     description: Optional[str] = Field(default=None, max_length=500)
     external_reference: Optional[str] = Field(default=None, max_length=120)
@@ -188,6 +189,7 @@ class AdditionalContributionRequest(BaseModel):
     amount: Decimal = Field(..., gt=0, decimal_places=2)
     payment_method: PaymentMethod
     transaction_date: date
+    reference_code: Optional[str] = Field(default=None, max_length=40)
     on_account_of: Optional[str] = Field(default=None, max_length=160)
     description: Optional[str] = Field(default=None, max_length=500)
     external_reference: Optional[str] = Field(default=None, max_length=120)
@@ -234,6 +236,7 @@ class ExpenseCreateRequest(BaseModel):
     amount: Decimal = Field(..., gt=0, decimal_places=2)
     payment_method: PaymentMethod
     expense_date: date
+    reference_code: Optional[str] = Field(default=None, max_length=40)
     description: Optional[str] = Field(default=None, max_length=500)
     vendor_name: Optional[str] = Field(default=None, max_length=160)
     receipt_ids: List[str] = Field(default_factory=list)

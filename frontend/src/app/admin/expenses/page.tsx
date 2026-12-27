@@ -52,6 +52,7 @@ export default function ExpenseManagementPage() {
   const [editAmount, setEditAmount] = useState("");
   const [editMethod, setEditMethod] = useState<PaymentMethod>("CASH");
   const [editDate, setEditDate] = useState("");
+  const [editRefCode, setEditRefCode] = useState("");
   const [editVendor, setEditVendor] = useState("");
   const [editDesc, setEditDesc] = useState("");
   const [editSaving, setEditSaving] = useState(false);
@@ -64,6 +65,7 @@ export default function ExpenseManagementPage() {
     setEditAmount(exp.amount);
     setEditMethod(exp.payment_method);
     setEditDate(exp.expense_date);
+    setEditRefCode(exp.reference_code);
     setEditVendor(exp.vendor_name || "");
     setEditDesc(exp.description || "");
   };
@@ -90,6 +92,7 @@ export default function ExpenseManagementPage() {
           amount: amt.toFixed(2),
           payment_method: editMethod,
           expense_date: editDate,
+          reference_code: editRefCode.trim() || null,
           vendor_name: editVendor.trim() || null,
           description: editDesc.trim() || null,
           receipt_ids: [],
@@ -426,12 +429,22 @@ export default function ExpenseManagementPage() {
               />
             </div>
           </div>
-          <div>
-            <FieldLabel hint="Optional">Paid To / Vendor Name</FieldLabel>
-            <Input
-              value={editVendor}
-              onChange={(e) => setEditVendor(e.target.value)}
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <FieldLabel hint="Optional">Paid To / Vendor Name</FieldLabel>
+              <Input
+                value={editVendor}
+                onChange={(e) => setEditVendor(e.target.value)}
+              />
+            </div>
+            <div>
+              <FieldLabel hint="Optional">Invoice / Ref Number</FieldLabel>
+              <Input
+                value={editRefCode}
+                onChange={(e) => setEditRefCode(e.target.value)}
+                maxLength={40}
+              />
+            </div>
           </div>
           <div>
             <FieldLabel hint="Optional">Description</FieldLabel>

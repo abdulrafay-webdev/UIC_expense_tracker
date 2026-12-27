@@ -85,6 +85,7 @@ def _create_income_tx(
     amount,
     payment_method: PaymentMethod,
     transaction_date: date,
+    reference_code: Optional[str] = None,
     on_account_of: Optional[str] = None,
     description: Optional[str],
     external_reference: Optional[str],
@@ -100,7 +101,11 @@ def _create_income_tx(
         if existing:
             return _build_income_response(session, existing)
 
-    ref_code = next_reference_code(session, "INC", transaction_date)
+    ref_code = (
+        reference_code.strip()
+        if reference_code and reference_code.strip()
+        else next_reference_code(session, "INC", transaction_date)
+    )
     inc = IncomeTransaction(
         reference_code=ref_code,
         person_id=person.id,
@@ -345,6 +350,7 @@ def add_person_contribution(
         amount=payload.amount,
         payment_method=payload.payment_method,
         transaction_date=payload.transaction_date,
+        reference_code=payload.reference_code,
         on_account_of=payload.on_account_of,
         description=payload.description,
         external_reference=payload.external_reference,
@@ -399,6 +405,7 @@ def create_income(
         amount=payload.amount,
         payment_method=payload.payment_method,
         transaction_date=payload.transaction_date,
+        reference_code=payload.reference_code,
         on_account_of=payload.on_account_of,
         description=payload.description,
         external_reference=payload.external_reference,
@@ -573,6 +580,8 @@ def update_income(
     if not inc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Income transaction not found.")
 
+    if payload.reference_code and payload.reference_code.strip():
+        inc.reference_code = payload.reference_code.strip()
     inc.amount = payload.amount
     inc.payment_method = payload.payment_method.value
     inc.transaction_date = payload.transaction_date
@@ -588,6 +597,7 @@ def update_income(
         )
     ).first()
     if ledger:
+        ledger.reference_code = inc.reference_code
         ledger.amount = payload.amount
         ledger.account = payload.payment_method.value
         ledger.effective_date = payload.transaction_date
@@ -638,6 +648,7 @@ def add_contribution_via_income(
         amount=payload.amount,
         payment_method=payload.payment_method,
         transaction_date=payload.transaction_date,
+        reference_code=payload.reference_code,
         on_account_of=payload.on_account_of,
         description=payload.description,
         external_reference=payload.external_reference,
