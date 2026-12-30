@@ -44,7 +44,10 @@ class PaymentMethod(str, Enum):
 
 class ExpenseCategory(str, Enum):
     PETROL = "PETROL"
+    MOTOR_SPARES = "MOTOR_SPARES"
     FOOD = "FOOD"
+    VEGETABLES = "VEGETABLES"
+    GROCERIES = "GROCERIES"
     SALARIES = "SALARIES"
     MEDICAL = "MEDICAL"
     MAINTENANCE = "MAINTENANCE"

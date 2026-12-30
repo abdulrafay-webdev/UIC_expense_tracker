@@ -2,7 +2,10 @@ export type UserRole = "SUPER_ADMIN" | "EXPENSE_OPERATOR";
 export type PaymentMethod = "CASH" | "BANK";
 export type ExpenseCategory =
   | "PETROL"
+  | "MOTOR_SPARES"
   | "FOOD"
+  | "VEGETABLES"
+  | "GROCERIES"
   | "SALARIES"
   | "MEDICAL"
   | "MAINTENANCE"

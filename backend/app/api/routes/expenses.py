@@ -50,7 +50,7 @@ router = APIRouter(prefix="/expenses", tags=["Expenses"])
 def _display_category(category: str, other_name: Optional[str]) -> str:
     if category == ExpenseCategory.OTHER.value and other_name:
         return f"Other ({other_name})"
-    return category.title()
+    return category.replace("_", " ").title()
 
 
 def _build_expense_response(

@@ -2,7 +2,10 @@ import type { ExpenseCategory, PaymentMethod } from "./types";
 
 export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string }[] = [
   { value: "PETROL", label: "Petrol" },
+  { value: "MOTOR_SPARES", label: "Motor Spares" },
   { value: "FOOD", label: "Food" },
+  { value: "VEGETABLES", label: "Vegetables" },
+  { value: "GROCERIES", label: "Groceries" },
   { value: "SALARIES", label: "Salaries" },
   { value: "MEDICAL", label: "Medical" },
   { value: "MAINTENANCE", label: "Maintenance" },

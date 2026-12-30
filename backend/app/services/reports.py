@@ -105,7 +105,7 @@ def compute_category_breakdown(
         items.append(
             {
                 "category": cat,
-                "label": cat.title(),
+                "label": cat.replace("_", " ").title(),
                 "amount": format_money(amt),
                 "percentage": pct,
                 "count": counts[cat],
@@ -392,7 +392,7 @@ def build_financial_report(
         category_rows.append(
             {
                 "category": cat,
-                "label": cat.title(),
+                "label": cat.replace("_", " ").title(),
                 "amount": format_money(amt),
                 "percentage": pct,
             }
