@@ -6,7 +6,7 @@ from datetime import date
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from sqlalchemy import func
+from sqlalchemy import delete, func
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -14,6 +14,7 @@ from app.core.deps import require_super_admin
 from app.core.rate_limit import get_client_ip
 from app.db.session import get_session
 from app.models.entities import (
+    CertificateIssuance,
     FinancialAdjustment,
     IncomeTransaction,
     LedgerDirection,
@@ -254,6 +255,54 @@ def create_person(
     return _person_summary(session, person)
 
 
+@persons_router.delete("/{person_id}")
+def delete_person(
+    person_id: str,
+    request: Request,
+    admin: User = Depends(require_super_admin),
+    session: Session = Depends(get_session),
+) -> dict:
+    person = session.get(Person, person_id)
+    if not person:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Person not found.")
+
+    inc_ids = session.exec(
+        select(IncomeTransaction.id).where(IncomeTransaction.person_id == person_id)
+    ).all()
+
+    if inc_ids:
+        session.exec(
+            delete(LedgerEntry).where(LedgerEntry.income_transaction_id.in_(inc_ids))
+        )
+        session.exec(
+            delete(FinancialAdjustment).where(FinancialAdjustment.related_income_id.in_(inc_ids))
+        )
+        session.exec(
+            delete(IncomeTransaction).where(IncomeTransaction.id.in_(inc_ids))
+        )
+
+    session.exec(
+        delete(CertificateIssuance).where(CertificateIssuance.person_id == person_id)
+    )
+    person_name = person.full_name
+    session.delete(person)
+
+    log_audit(
+        session,
+        action="PERSON_DELETED",
+        user=admin,
+        resource_type="person",
+        resource_id=person_id,
+        details={
+            "full_name": person_name,
+            "deleted_income_count": len(inc_ids),
+        },
+        ip_address=get_client_ip(request),
+    )
+    session.commit()
+    return {"message": f"Person '{person_name}' deleted successfully."}
+
+
 @persons_router.get("/{person_id}", response_model=PersonSummaryResponse)
 def get_person(
     person_id: str,
@@ -299,6 +348,54 @@ def update_person(
     session.commit()
     session.refresh(person)
     return _person_summary(session, person)
+
+
+@persons_router.delete("/{person_id}")
+def delete_person(
+    person_id: str,
+    request: Request,
+    admin: User = Depends(require_super_admin),
+    session: Session = Depends(get_session),
+) -> dict:
+    person = session.get(Person, person_id)
+    if not person:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Person not found.")
+
+    inc_ids = session.exec(
+        select(IncomeTransaction.id).where(IncomeTransaction.person_id == person_id)
+    ).all()
+
+    if inc_ids:
+        session.exec(
+            delete(LedgerEntry).where(LedgerEntry.income_transaction_id.in_(inc_ids))
+        )
+        session.exec(
+            delete(FinancialAdjustment).where(FinancialAdjustment.related_income_id.in_(inc_ids))
+        )
+        session.exec(
+            delete(IncomeTransaction).where(IncomeTransaction.id.in_(inc_ids))
+        )
+
+    session.exec(
+        delete(CertificateIssuance).where(CertificateIssuance.person_id == person_id)
+    )
+    person_name = person.full_name
+    session.delete(person)
+
+    log_audit(
+        session,
+        action="PERSON_DELETED",
+        user=admin,
+        resource_type="person",
+        resource_id=person_id,
+        details={
+            "full_name": person_name,
+            "deleted_income_count": len(inc_ids),
+        },
+        ip_address=get_client_ip(request),
+    )
+    session.commit()
+    return {"message": f"Person '{person_name}' deleted successfully."}
 
 
 @persons_router.get("/{person_id}/history", response_model=List[IncomeResponse])

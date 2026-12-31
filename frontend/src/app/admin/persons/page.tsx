@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Search, Users, ArrowRight, Award } from "lucide-react";
+import { Plus, Search, Users, ArrowRight, Award, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatDate, formatPKR } from "@/lib/format";
 import type { PersonSummary } from "@/lib/types";
@@ -34,6 +34,25 @@ export default function PersonsPage() {
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [certTarget, setCertTarget] = useState<PersonSummary | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PersonSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeletePerson = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await apiFetch(`/admin/persons/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      toast.success("Person deleted", `${deleteTarget.full_name} has been removed.`);
+      setDeleteTarget(null);
+      loadPersons();
+    } catch (err) {
+      toast.error("Delete failed", err instanceof Error ? err.message : undefined);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const loadPersons = useCallback(async () => {
     setLoading(true);
@@ -155,18 +174,32 @@ export default function PersonsPage() {
                   <p className="mt-2 text-[11px] text-gray-400">
                     Last contribution: {formatDate(p.last_contribution_date)}
                   </p>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setCertTarget(p);
-                    }}
-                    className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#d3ded8] bg-[#f8fbf9] px-3 py-1.5 text-xs font-medium text-[#0f5132] hover:bg-[#eef6f1]"
-                  >
-                    <Award className="h-3.5 w-3.5" />
-                    Download 18A Certificate
-                  </button>
+                  <div className="mt-3 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setCertTarget(p);
+                      }}
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#d3ded8] bg-[#f8fbf9] px-3 py-1.5 text-xs font-medium text-[#0f5132] hover:bg-[#eef6f1]"
+                    >
+                      <Award className="h-3.5 w-3.5" />
+                      Download 18A
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setDeleteTarget(p);
+                      }}
+                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-red-200 bg-red-50/70 px-2.5 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+                      title="Delete person"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               </Card>
             </Link>
@@ -223,6 +256,54 @@ export default function PersonsPage() {
         onClose={() => setCertTarget(null)}
         person={certTarget}
       />
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Delete Person / Contributor"
+        description={
+          deleteTarget
+            ? `Are you sure you want to delete ${deleteTarget.full_name}?`
+            : undefined
+        }
+      >
+        {deleteTarget && (
+          <div className="space-y-4">
+            {deleteTarget.transaction_count > 0 ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
+                <strong>Warning:</strong> {deleteTarget.full_name} has{" "}
+                <strong>{deleteTarget.transaction_count}</strong> recorded income{" "}
+                {deleteTarget.transaction_count === 1 ? "transaction" : "transactions"} totaling{" "}
+                <strong>{formatPKR(deleteTarget.lifetime_total, true)}</strong>. Deleting this
+                person will also remove their income records and update your balances.
+              </div>
+            ) : (
+              <p className="text-sm text-gray-600">
+                This person has no recorded contributions. Deleting will permanently remove them
+                from the directory.
+              </p>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                loading={deleting}
+                onClick={handleDeletePerson}
+              >
+                <Trash2 className="h-4 w-4" />
+                Delete Person
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
