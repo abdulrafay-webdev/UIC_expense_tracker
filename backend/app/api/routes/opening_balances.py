@@ -185,6 +185,98 @@ def initialize_opening_balance(
     )
 
 
+@router.patch("", response_model=OpeningBalanceResponse)
+def update_opening_balance(
+    payload: OpeningBalanceCreateRequest,
+    request: Request,
+    admin: User = Depends(require_super_admin),
+    session: Session = Depends(get_session),
+) -> OpeningBalanceResponse:
+    ob = session.exec(
+        select(OpeningBalance).where(OpeningBalance.singleton_key == "PRIMARY")
+    ).first()
+    if not ob:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Opening balances have not been initialized yet.",
+        )
+
+    ob.opening_cash = payload.opening_cash
+    ob.opening_bank = payload.opening_bank
+    ob.effective_date = payload.effective_date
+    ob.description = payload.description.strip() if payload.description else None
+    session.add(ob)
+
+    desc = ob.description or "Initial opening balance"
+
+    for acct, amt, cat in [
+        (PaymentMethod.CASH.value, payload.opening_cash, "Opening Cash"),
+        (PaymentMethod.BANK.value, payload.opening_bank, "Opening Bank"),
+    ]:
+        entry = session.exec(
+            select(LedgerEntry).where(
+                LedgerEntry.opening_balance_id == ob.id,
+                LedgerEntry.entry_type == LedgerEntryType.OPENING_BALANCE.value,
+                LedgerEntry.account == acct,
+            )
+        ).first()
+        if amt > ZERO:
+            if entry:
+                entry.amount = amt
+                entry.effective_date = payload.effective_date
+                entry.description = desc
+                session.add(entry)
+            else:
+                session.add(
+                    LedgerEntry(
+                        reference_code=f"{ob.reference_code}-{acct}",
+                        entry_type=LedgerEntryType.OPENING_BALANCE.value,
+                        account=acct,
+                        direction=LedgerDirection.CREDIT.value,
+                        amount=amt,
+                        effective_date=payload.effective_date,
+                        counterparty="Opening Balance",
+                        category=cat,
+                        description=desc,
+                        opening_balance_id=ob.id,
+                        created_by_id=admin.id,
+                        created_at=utc_now(),
+                    )
+                )
+        elif entry:
+            session.delete(entry)
+
+    log_audit(
+        session,
+        action="OPENING_BALANCE_UPDATED",
+        user=admin,
+        resource_type="opening_balance",
+        resource_id=ob.id,
+        related_reference_code=ob.reference_code,
+        details={
+            "opening_cash": format_money(payload.opening_cash),
+            "opening_bank": format_money(payload.opening_bank),
+            "total": format_money(payload.opening_cash + payload.opening_bank),
+            "effective_date": payload.effective_date.isoformat(),
+        },
+        ip_address=get_client_ip(request),
+    )
+    session.commit()
+    session.refresh(ob)
+    creator = session.get(User, ob.created_by_id)
+    return OpeningBalanceResponse(
+        id=ob.id,
+        reference_code=ob.reference_code,
+        opening_cash=format_money(ob.opening_cash),
+        opening_bank=format_money(ob.opening_bank),
+        total_opening_balance=format_money(ob.opening_cash + ob.opening_bank),
+        effective_date=ob.effective_date,
+        description=ob.description,
+        created_by_name=creator.full_name if creator else admin.full_name,
+        created_at=ob.created_at,
+    )
+
+
 @router.get("/adjustments", response_model=List[FinancialAdjustmentResponse])
 def list_adjustments(
     _admin: User = Depends(require_super_admin),

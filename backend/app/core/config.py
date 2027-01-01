@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     app_name: str = "Usmania Islamic Center Financial Management System"
-    currency: str = "PKR"
+    currency: str = "Rand"
 
     # Database
     database_url: str = "sqlite:///./uic_dev.db"

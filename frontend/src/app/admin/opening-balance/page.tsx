@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Landmark, Lock, Plus, ShieldCheck } from "lucide-react";
+import { Landmark, Lock, Plus, ShieldCheck, Pencil } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import {
   formatDate,
@@ -51,6 +51,52 @@ export default function OpeningBalancePage() {
   const [adjReason, setAdjReason] = useState("");
   const [adjKey, setAdjKey] = useState(() => generateIdempotencyKey("adj"));
   const [adjSaving, setAdjSaving] = useState(false);
+
+  // Edit opening balance modal
+  const [editOpen, setEditOpen] = useState(false);
+  const [editCash, setEditCash] = useState("");
+  const [editBank, setEditBank] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+
+  const openEditModal = () => {
+    if (!status?.record) return;
+    setEditCash(status.record.opening_cash);
+    setEditBank(status.record.opening_bank);
+    setEditDate(status.record.effective_date);
+    setEditDesc(status.record.description || "");
+    setEditOpen(true);
+  };
+
+  const handleEditOpeningBalance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cashVal = Number(editCash || 0);
+    const bankVal = Number(editBank || 0);
+    if (cashVal < 0 || bankVal < 0) {
+      toast.error("Invalid amount", "Opening balances cannot be negative.");
+      return;
+    }
+    setEditSaving(true);
+    try {
+      await apiFetch("/admin/opening-balances", {
+        method: "PATCH",
+        body: JSON.stringify({
+          opening_cash: cashVal.toFixed(2),
+          opening_bank: bankVal.toFixed(2),
+          effective_date: editDate,
+          description: editDesc.trim() || null,
+        }),
+      });
+      toast.success("Opening balance updated", "Opening cash and bank balances saved.");
+      setEditOpen(false);
+      await loadData();
+    } catch (err) {
+      toast.error("Update failed", err instanceof Error ? err.message : undefined);
+    } finally {
+      setEditSaving(false);
+    }
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -158,10 +204,16 @@ export default function OpeningBalancePage() {
         description="Initialize existing Cash and Bank balances once. Corrections are recorded strictly through audited adjustment entries."
         actions={
           status?.initialized && (
-            <Button onClick={() => setAdjOpen(true)}>
-              <Plus className="h-4 w-4" />
-              Post Audited Adjustment
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={openEditModal}>
+                <Pencil className="h-4 w-4" />
+                Edit Opening Balance
+              </Button>
+              <Button onClick={() => setAdjOpen(true)}>
+                <Plus className="h-4 w-4" />
+                Post Audited Adjustment
+              </Button>
+            </div>
           )
         }
       />
@@ -462,6 +514,68 @@ export default function OpeningBalancePage() {
             </Button>
             <Button type="submit" loading={adjSaving}>
               Post Adjustment
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Edit Opening Balance Modal */}
+      <Modal
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        title="Edit Opening Balance"
+        description="Update initial Cash and Bank opening balances."
+      >
+        <form onSubmit={handleEditOpeningBalance} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <FieldLabel required>Opening Cash Balance (R)</FieldLabel>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={editCash}
+                onChange={(e) => setEditCash(e.target.value)}
+                className="tabular-nums font-medium"
+                required
+              />
+            </div>
+            <div>
+              <FieldLabel required>Opening Bank Balance (R)</FieldLabel>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={editBank}
+                onChange={(e) => setEditBank(e.target.value)}
+                className="tabular-nums font-medium"
+                required
+              />
+            </div>
+          </div>
+          <div>
+            <FieldLabel required>Effective Date</FieldLabel>
+            <Input
+              type="date"
+              value={editDate}
+              onChange={(e) => setEditDate(e.target.value)}
+              required
+            />
+          </div>
+          <div>
+            <FieldLabel hint="Optional">Description</FieldLabel>
+            <Textarea
+              rows={3}
+              value={editDesc}
+              onChange={(e) => setEditDesc(e.target.value)}
+            />
+          </div>
+          <div className="pt-2 flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={editSaving}>
+              Save Changes
             </Button>
           </div>
         </form>

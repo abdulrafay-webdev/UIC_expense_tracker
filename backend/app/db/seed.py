@@ -19,7 +19,7 @@ from app.models.entities import SystemSetting, User, UserRole, utc_now
 
 DEFAULT_SETTINGS = [
     ("organization_name", "Usmania Islamic Center", "Displayed organization name"),
-    ("currency", "PKR", "Primary accounting currency code"),
+    ("currency", "Rand", "Primary accounting currency code"),
     ("organization_address", "", "Official address shown on reports"),
     ("organization_phone", "", "Official contact phone number"),
     ("fiscal_year_start_month", "1", "Fiscal year start month (1-12)"),
